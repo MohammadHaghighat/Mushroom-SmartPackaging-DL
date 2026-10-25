@@ -82,18 +82,29 @@ def preprocess_mushroom_image(
 def get_or_create_sample_splits(
     root_dir: Union[str, Path],
     split_file: Optional[Union[str, Path]] = None,
+    fold: Optional[int] = None,
     train_count: int = 16,
     val_count: int = 3,
     test_count: int = 3,
     random_seed: int = 42
 ) -> Dict[str, List[int]]:
-    """Sample-ID level partitioning to guarantee zero data leakage."""
+    """Sample-ID level partitioning to guarantee zero data leakage across single or 5-Fold splits."""
     root_path = Path(root_dir)
     split_path = Path(split_file) if split_file else root_path / "splits.json"
 
     if split_path.exists():
         with open(split_path, "r", encoding="utf-8") as f:
-            return json.load(f)
+            splits_data = json.load(f)
+
+        if "folds" in splits_data:
+            if fold is None:
+                fold = 0
+            fold_key = f"fold_{fold}"
+            if fold_key not in splits_data["folds"]:
+                raise ValueError(f"Fold '{fold_key}' not found in {split_path}")
+            return splits_data["folds"][fold_key]
+
+        return splits_data
 
     # Fallback deterministic split
     return {
@@ -203,6 +214,7 @@ class MushroomRSLDataset(Dataset):
         root_dir: Union[str, Path],
         split: str = "train",
         split_file: Optional[Union[str, Path]] = "splits.json",
+        fold: Optional[int] = None,
         transform=None,
         use_preprocessing: bool = True,
         preprocessed_dir: Optional[Union[str, Path]] = "preprocessed_224",
@@ -221,6 +233,7 @@ class MushroomRSLDataset(Dataset):
         self.splits = get_or_create_sample_splits(
             root_dir=self.root_dir,
             split_file=split_file,
+            fold=fold,
             random_seed=42
         )
 
@@ -317,30 +330,38 @@ class MushroomRSLDataset(Dataset):
 
 def create_rsl_dataloaders(
     root_dir: Union[str, Path] = ".",
+    split_file: Optional[Union[str, Path]] = "splits.json",
+    fold: Optional[int] = None,
     batch_size: int = 16,
     img_size: int = 224,
     num_workers: int = 0,
     preprocessed_dir: Optional[str] = "preprocessed_224",
     strong_aug: bool = True
 ) -> Tuple[DataLoader, DataLoader, DataLoader, Dict[str, MushroomRSLDataset]]:
-    """Builds Train, Val, and Test DataLoaders for RSL Prediction."""
+    """Builds Train, Val, and Test DataLoaders for RSL Prediction (Single Split or 5-Fold CV)."""
     train_tf, eval_tf = get_rsl_transforms(img_size=img_size, strong_aug=strong_aug)
 
     train_ds = MushroomRSLDataset(
         root_dir=root_dir,
         split="train",
+        split_file=split_file,
+        fold=fold,
         transform=train_tf,
         preprocessed_dir=preprocessed_dir
     )
     val_ds = MushroomRSLDataset(
         root_dir=root_dir,
         split="val",
+        split_file=split_file,
+        fold=fold,
         transform=eval_tf,
         preprocessed_dir=preprocessed_dir
     )
     test_ds = MushroomRSLDataset(
         root_dir=root_dir,
         split="test",
+        split_file=split_file,
+        fold=fold,
         transform=eval_tf,
         preprocessed_dir=preprocessed_dir
     )

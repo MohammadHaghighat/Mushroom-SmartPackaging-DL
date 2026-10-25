@@ -36,7 +36,8 @@ Mushroom-SmartPackaging-DL/
 │
 ├── 📂 notebooks/                    # End-to-End Integrated Pipelines
 │   ├── kaggle_mushroom_end2end_pipeline.ipynb # Unified pipeline with domain transfer
-│   └── kaggle-mushroom-end2end-pipeline-result.ipynb # Executed End-to-End notebook with outputs
+│   ├── kaggle-mushroom-end2end-pipeline-result.ipynb # Executed End-to-End notebook with outputs
+│   └── kaggle_mushroom_5fold_cross_validation.ipynb # Sample-ID Group 5-Fold Cross-Validation pipeline
 │
 ├── 📂 assets/                       # Performance Curves, Confusion Matrices & Heatmaps
 │   ├── training_curves.png
@@ -48,7 +49,8 @@ Mushroom-SmartPackaging-DL/
 │   ├── rsl_actual_vs_pred_swin_t.png
 │   └── rsl_test_samples_predictions.png
 │
-├── splits.json                     # Deterministic Sample-ID (1-22) Splitting (Zero Data Leakage)
+├── splits.json                     # Deterministic Single Split (16 Train / 3 Val / 3 Test)
+├── splits_cv5.json                 # Sample-ID Group 5-Fold Cross-Validation Partition Plan
 ├── requirements.txt                # Unified Project Dependencies
 ├── LICENSE                         # MIT Open Source License
 └── README.md                       # Main Repository Documentation
@@ -65,9 +67,19 @@ Mushroom-SmartPackaging-DL/
 
 ### Zero Data-Leakage Partitioning:
 All experiments strictly partition images by physical **Sample ID (1 to 22)** rather than image-level shuffling:
-* **Training Set:** 16 Sample IDs (72.7% - 576 images)
-* **Validation Set:** 3 Sample IDs (13.6% - 108 images: IDs 8, 9, 18)
-* **Held-Out Test Set:** 3 Sample IDs (13.6% - 108 images: IDs 1, 4, 21)
+
+1. **Deterministic Single Split (`splits.json`):**
+   * **Training Set:** 16 Sample IDs (72.7% - 576 images)
+   * **Validation Set:** 3 Sample IDs (13.6% - 108 images: IDs 8, 9, 18)
+   * **Held-Out Test Set:** 3 Sample IDs (13.6% - 108 images: IDs 1, 4, 21)
+
+2. **Sample-ID Group 5-Fold Cross-Validation (`splits_cv5.json`):**
+   * **Fold 0:** Test IDs: `[3, 6, 16, 22]` (144 images) | Val: `[20, 21]` | Train: 16 packs
+   * **Fold 1:** Test IDs: `[10, 13, 17, 20]` (144 images) | Val: `[21, 22]` | Train: 16 packs
+   * **Fold 2:** Test IDs: `[7, 14, 15, 19]` (144 images) | Val: `[21, 22]` | Train: 16 packs
+   * **Fold 3:** Test IDs: `[2, 5, 11, 12, 18]` (180 images) | Val: `[21, 22]` | Train: 15 packs
+   * **Fold 4:** Test IDs: `[1, 4, 8, 9, 21]` (180 images) | Val: `[20, 22]` | Train: 15 packs
+   * **Total Out-of-Fold Coverage:** 100% of all 22 physical packs (792 images) are evaluated as unseen test observations across the 5 folds. Reports $\text{Mean} \pm \text{Std}$ with paired Student's t-test hypothesis verification.
 
 ---
 

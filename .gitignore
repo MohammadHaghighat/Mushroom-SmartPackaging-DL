@@ -37,4 +37,9 @@ Thumbs.db
 # Output cache and local logs
 outputs/
 outputs_rsl/
+outputs_cv5/
+checkpoints_cv5/
 kaggle_results/
+generate_food_science_report.py
+report_*.html
+*.pdf

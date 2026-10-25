@@ -158,6 +158,7 @@ def preprocess_mushroom_image(
 def get_or_create_sample_splits(
     root_dir: Union[str, Path],
     split_file: Optional[Union[str, Path]] = None,
+    fold: Optional[int] = None,
     train_count: int = 16,
     val_count: int = 3,
     test_count: int = 3,
@@ -165,25 +166,14 @@ def get_or_create_sample_splits(
     force_recreate: bool = False
 ) -> Dict[str, List[int]]:
     """
-    Splits the 22 physical mushroom samples into Train (16), Val (3), and Test (3).
+    Splits the 22 physical mushroom samples into Train, Val, and Test.
+    Supports standard single-split (splits.json) as well as 5-Fold Cross-Validation (splits_cv5.json).
 
     CRITICAL LEAKAGE PREVENTION:
     Splitting is performed strictly at the physical Sample-ID level (1 to 22),
     NOT randomly per image. All days (0..30), all treatments (Control, Active),
     and both camera angles (-b, -s) for a given sample ID are confined to the
     same split partition.
-
-    Args:
-        root_dir: Dataset root directory.
-        split_file: Path to splits.json file. Defaults to `root_dir / 'splits.json'`.
-        train_count: Number of sample IDs in Train split (default 16 ~ 72.7%).
-        val_count: Number of sample IDs in Val split (default 3 ~ 13.6%).
-        test_count: Number of sample IDs in Test split (default 3 ~ 13.6%).
-        random_seed: Seed for deterministic, reproducible shuffling.
-        force_recreate: If True, re-generates and overwrites splits.json.
-
-    Returns:
-        Dict[str, List[int]]: Dictionary with 'train', 'val', 'test' sample ID lists.
     """
     root_path = Path(root_dir)
     if split_file is None:
@@ -193,8 +183,18 @@ def get_or_create_sample_splits(
 
     if split_file.exists() and not force_recreate:
         with open(split_file, "r", encoding="utf-8") as f:
-            splits = json.load(f)
-        return splits
+            splits_data = json.load(f)
+
+        # Handle 5-Fold CV structure
+        if "folds" in splits_data:
+            if fold is None:
+                fold = 0
+            fold_key = f"fold_{fold}"
+            if fold_key not in splits_data["folds"]:
+                raise ValueError(f"Fold '{fold_key}' not found in {split_file}. Available: {list(splits_data['folds'].keys())}")
+            return splits_data["folds"][fold_key]
+
+        return splits_data
 
     # Discover all unique Sample IDs across the dataset
     sample_ids = set()
@@ -262,9 +262,10 @@ class MushroomDataset(Dataset):
         root_dir: Union[str, Path],
         split: str = "train",
         split_file: Optional[Union[str, Path]] = None,
+        fold: Optional[int] = None,
         transform=None,
         use_preprocessing: bool = True,
-        crop_ratio: float = 0.65,
+        crop_ratio: float = 0.70,
         clip_limit: float = 2.0,
         tile_grid_size: Tuple[int, int] = (8, 8),
         random_seed: int = 42,
@@ -274,7 +275,8 @@ class MushroomDataset(Dataset):
         Args:
             root_dir: Path to raw dataset root folder.
             split: 'train', 'val', 'test', or 'all'.
-            split_file: Optional path to splits.json file.
+            split_file: Optional path to splits.json or splits_cv5.json file.
+            fold: Fold index (0 to 4) when using 5-Fold Cross-Validation.
             transform: PyTorch torchvision transform pipeline.
             use_preprocessing: If True, applies Center-Crop + CLAHE via OpenCV.
             crop_ratio: Center crop ratio.
@@ -299,6 +301,7 @@ class MushroomDataset(Dataset):
         self.splits = get_or_create_sample_splits(
             root_dir=self.root_dir,
             split_file=split_file,
+            fold=fold,
             random_seed=random_seed
         )
 
@@ -449,6 +452,8 @@ def get_transforms(
 
 def create_dataloaders(
     root_dir: Union[str, Path],
+    split_file: Optional[Union[str, Path]] = None,
+    fold: Optional[int] = None,
     batch_size: int = 16,
     img_size: int = 224,
     num_workers: int = 0,
@@ -457,6 +462,7 @@ def create_dataloaders(
 ) -> Tuple[DataLoader, DataLoader, DataLoader, Dict[str, MushroomDataset]]:
     """
     Constructs Train, Validation, and Test PyTorch DataLoaders with strict Sample-ID splits.
+    Supports single split as well as 5-Fold Cross-Validation.
 
     Returns:
         (train_loader, val_loader, test_loader, datasets_dict)
@@ -469,6 +475,8 @@ def create_dataloaders(
     train_dataset = MushroomDataset(
         root_dir=root_dir,
         split="train",
+        split_file=split_file,
+        fold=fold,
         transform=train_transform,
         use_preprocessing=use_preprocessing,
         random_seed=random_seed
@@ -477,6 +485,8 @@ def create_dataloaders(
     val_dataset = MushroomDataset(
         root_dir=root_dir,
         split="val",
+        split_file=split_file,
+        fold=fold,
         transform=eval_transform,
         use_preprocessing=use_preprocessing,
         random_seed=random_seed
@@ -485,6 +495,8 @@ def create_dataloaders(
     test_dataset = MushroomDataset(
         root_dir=root_dir,
         split="test",
+        split_file=split_file,
+        fold=fold,
         transform=eval_transform,
         use_preprocessing=use_preprocessing,
         random_seed=random_seed

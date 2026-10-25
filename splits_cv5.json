@@ -1,0 +1,177 @@
+{
+    "metadata": {
+        "type": "Sample-ID Group 5-Fold Cross-Validation",
+        "random_seed": 42,
+        "total_samples": 22,
+        "num_folds": 5,
+        "zero_data_leakage": true,
+        "description": "Strict physical sample-level partitioning. Each physical package appears in Test set exactly once across the 5 folds."
+    },
+    "folds": {
+        "fold_0": {
+            "test": [
+                3,
+                6,
+                16,
+                22
+            ],
+            "val": [
+                20,
+                21
+            ],
+            "train": [
+                1,
+                2,
+                4,
+                5,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15,
+                17,
+                18,
+                19
+            ],
+            "num_train": 16,
+            "num_val": 2,
+            "num_test": 4
+        },
+        "fold_1": {
+            "test": [
+                10,
+                13,
+                17,
+                20
+            ],
+            "val": [
+                21,
+                22
+            ],
+            "train": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                11,
+                12,
+                14,
+                15,
+                16,
+                18,
+                19
+            ],
+            "num_train": 16,
+            "num_val": 2,
+            "num_test": 4
+        },
+        "fold_2": {
+            "test": [
+                7,
+                14,
+                15,
+                19
+            ],
+            "val": [
+                21,
+                22
+            ],
+            "train": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                16,
+                17,
+                18,
+                20
+            ],
+            "num_train": 16,
+            "num_val": 2,
+            "num_test": 4
+        },
+        "fold_3": {
+            "test": [
+                2,
+                5,
+                11,
+                12,
+                18
+            ],
+            "val": [
+                21,
+                22
+            ],
+            "train": [
+                1,
+                3,
+                4,
+                6,
+                7,
+                8,
+                9,
+                10,
+                13,
+                14,
+                15,
+                16,
+                17,
+                19,
+                20
+            ],
+            "num_train": 15,
+            "num_val": 2,
+            "num_test": 5
+        },
+        "fold_4": {
+            "test": [
+                1,
+                4,
+                8,
+                9,
+                21
+            ],
+            "val": [
+                20,
+                22
+            ],
+            "train": [
+                2,
+                3,
+                5,
+                6,
+                7,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15,
+                16,
+                17,
+                18,
+                19
+            ],
+            "num_train": 15,
+            "num_val": 2,
+            "num_test": 5
+        }
+    }
+}
