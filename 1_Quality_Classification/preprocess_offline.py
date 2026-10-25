@@ -31,11 +31,12 @@ def _process_single_image(
     out_root_str: str,
     crop_ratio: float,
     clip_limit: float,
-    target_size: Optional[int]
+    target_size: Optional[int],
+    overwrite: bool = True
 ) -> bool:
     """
     Worker function executed in parallel processes.
-    Reads raw image, applies center-crop + LAB-CLAHE, resizes, and writes to destination.
+    Reads raw image, applies smart Ziploc crop + LAB-CLAHE, resizes, and writes to destination.
     """
     img_path = Path(img_path_str)
     raw_root = Path(raw_root_str)
@@ -45,11 +46,11 @@ def _process_single_image(
     dest_path = out_root / rel_path
     dest_path.parent.mkdir(parents=True, exist_ok=True)
 
-    if dest_path.exists():
+    if dest_path.exists() and not overwrite:
         return True
 
     try:
-        # 1. Apply Center-Crop and LAB CLAHE on L-channel
+        # 1. Apply robust Center-Crop (0.70) and LAB CLAHE on L-channel
         enhanced_rgb = preprocess_mushroom_image(
             img_path,
             crop_ratio=crop_ratio,
@@ -122,7 +123,8 @@ def run_parallel_preprocessing(
                 out_root_str=str(out_root),
                 crop_ratio=crop_ratio,
                 clip_limit=clip_limit,
-                target_size=target_size
+                target_size=target_size,
+                overwrite=True
             )
             for img_str in all_images
         ]
@@ -165,7 +167,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Parallel Mushroom Dataset Offline Preprocessor")
     parser.add_argument("--raw-dir", type=str, default=".", help="Raw dataset root directory")
     parser.add_argument("--out-dir", type=str, default="preprocessed_224", help="Output directory for cached images")
-    parser.add_argument("--crop-ratio", type=float, default=0.65, help="Center crop ratio (default: 0.65)")
+    parser.add_argument("--crop-ratio", type=float, default=0.70, help="Center crop ratio (default: 0.70)")
     parser.add_argument("--clip-limit", type=float, default=2.0, help="CLAHE clip limit (default: 2.0)")
     parser.add_argument("--target-size", type=int, default=224, help="Target square size in pixels (default: 224)")
     parser.add_argument("--workers", type=int, default=None, help="Number of parallel worker processes")

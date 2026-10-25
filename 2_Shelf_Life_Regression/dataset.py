@@ -53,11 +53,11 @@ except ImportError:
 
 def preprocess_mushroom_image(
     image_input: Union[str, Path, np.ndarray],
-    crop_ratio: float = 0.65,
+    crop_ratio: float = 0.70,
     clip_limit: float = 2.0,
     tile_grid_size: Tuple[int, int] = (8, 8)
 ) -> np.ndarray:
-    """Center-crop + LAB-CLAHE enhancement for glare reduction."""
+    """Robust 70% center crop + LAB-CLAHE enhancement for glare reduction."""
     if cv2 is None:
         raise ImportError("OpenCV (cv2) is required for preprocess_mushroom_image")
     if isinstance(image_input, (str, Path)):
