@@ -35,9 +35,11 @@ Mushroom-SmartPackaging-DL/
 │   └── README.md                   # Phase 2 Documentation
 │
 ├── 📂 notebooks/                    # End-to-End Integrated Pipelines
-│   ├── kaggle_mushroom_end2end_pipeline.ipynb # Unified pipeline with domain transfer
-│   ├── kaggle-mushroom-end2end-pipeline-result.ipynb # Executed End-to-End notebook with outputs
-│   └── kaggle_mushroom_5fold_cross_validation.ipynb # Sample-ID Group 5-Fold Cross-Validation pipeline
+│   ├── kaggle_mushroom_end2end_pipeline.ipynb                # Unified pipeline with domain transfer
+│   ├── kaggle-mushroom-end2end-pipeline-result.ipynb         # Executed End-to-End notebook with outputs
+│   ├── kaggle_mushroom_5fold_cross_validation.ipynb          # Sample-ID Group 5-Fold Cross-Validation pipeline
+│   ├── kaggle-mushroom-5fold-cross-validation-aresults.ipynb # Executed 5-Fold benchmark with outputs
+│   └── kaggle_mushroom_5fold_cross_validation_enhanced.ipynb # Enhanced 5-Fold with TTA & Ensemble
 │
 ├── 📂 assets/                       # Performance Curves, Confusion Matrices & Heatmaps
 │   ├── training_curves.png
@@ -47,7 +49,9 @@ Mushroom-SmartPackaging-DL/
 │   ├── rsl_training_curves.png
 │   ├── rsl_actual_vs_pred_resnet50.png
 │   ├── rsl_actual_vs_pred_swin_t.png
-│   └── rsl_test_samples_predictions.png
+│   ├── rsl_test_samples_predictions.png
+│   ├── phase1_5fold_accuracy_comparison.png
+│   └── phase2_5fold_rsl_diagnostics.png
 │
 ├── splits.json                     # Deterministic Single Split (16 Train / 3 Val / 3 Test)
 ├── splits_cv5.json                 # Sample-ID Group 5-Fold Cross-Validation Partition Plan
@@ -131,6 +135,35 @@ All experiments strictly partition images by physical **Sample ID (1 to 22)** ra
 | **Multimodal ResNet50** | Image + Packaging Metadata | 1.11 d | 2.36 d | 0.9014 | 14.49% |
 | **Multimodal Swin-T** | Image + Packaging Metadata | **1.05 d** | **2.22 d** | **0.9132** | **13.81%** |
 
+### 3. Sample-ID Group 5-Fold Cross-Validation Benchmark (Strict Biological Independence)
+To ensure generalizability across all 22 physical biological packages (eliminating single-split sample selection bias), deterministic 5-fold cross-validation was conducted:
+
+#### Phase 1: 5-Fold Quality Classification Statistical Benchmark
+| Metric | ResNet-50 (Mean ± Std) | Swin-T (Mean ± Std) | Paired T-test ($p$-value) | Significance |
+| :--- | :---: | :---: | :---: | :---: |
+| **Accuracy (%)** | 85.06 ± 3.89 | **88.92 ± 4.13** | 0.3335 | Not Significant ($ns$) |
+| **Macro F1-Score (%)** | 85.42 ± 3.98 | **89.04 ± 4.31** | 0.3897 | Not Significant ($ns$) |
+| **Weighted F1-Score (%)** | 85.06 ± 3.93 | **88.88 ± 4.16** | 0.3508 | Not Significant ($ns$) |
+| **Macro Precision (%)** | 86.25 ± 3.81 | **90.13 ± 3.84** | 0.3019 | Not Significant ($ns$) |
+| **Macro Recall (%)** | 85.16 ± 4.03 | **88.89 ± 4.39** | 0.3844 | Not Significant ($ns$) |
+| **Log-Loss** | 0.39 ± 0.08 | **0.31 ± 0.09** | 0.3427 | Not Significant ($ns$) |
+
+#### Phase 2: 5-Fold Remaining Shelf Life (RSL) Regression Statistical Benchmark
+| Metric | ResNet-50 (Mean ± Std) | Swin-T (Mean ± Std) | Paired T-test ($p$-value) | Significance |
+| :--- | :---: | :---: | :---: | :---: |
+| **MAE (Days)** | **1.235 ± 0.061** | 1.550 ± 0.165 | **0.0199** | **Statistically Significant (*)** |
+| **RMSE (Days)** | **2.137 ± 0.119** | 2.611 ± 0.239 | **0.0142** | **Statistically Significant (*)** |
+| **$R^2$ Score** | **0.919 ± 0.009** | 0.879 ± 0.023 | **0.0218** | **Statistically Significant (*)** |
+| **MAPE (%)** | **16.504 ± 0.828** | 19.612 ± 2.170 | **0.0236** | **Statistically Significant (*)** |
+| **MSE ($\text{Days}^2$)** | **4.580 ± 0.517** | 6.873 ± 1.324 | **0.0218** | **Statistically Significant (*)** |
+
+> **Key Finding:** While Vision Transformers (Swin-T) exhibit a slight edge in discrete feature categorization, CNN architectures (ResNet-50) demonstrate statistically significant superior stability ($p < 0.05$) and consistency (3× lower variance across biological packages) for continuous shelf-life regression.
+
+#### 4. Enhanced 5-Fold Pipeline with TTA & Ensemble
+The enhanced notebook (`kaggle_mushroom_5fold_cross_validation_enhanced.ipynb`) introduces:
+* **4-View Test-Time Augmentation (TTA):** Dihedral invariant averaging over rotations and reflections.
+* **Cross-Architecture Ensemble:** Blends CNN local texture representations with ViT self-attention distributions ($0.5/0.5$ in classification, $0.6/0.4$ in RSL regression).
+
 ---
 
 ## 📈 Visual Results
@@ -157,6 +190,11 @@ All experiments strictly partition images by physical **Sample ID (1 to 22)** ra
 
 #### Qualitative Multi-Treatment Test Inference
 ![Test Predictions](assets/rsl_test_samples_predictions.png)
+
+### 5-Fold Cross-Validation Statistical Diagnostics
+| Phase 1: 5-Fold Accuracy per Fold | Phase 2: Pooled 5-Fold RSL Error Distributions |
+| :---: | :---: |
+| ![5-Fold Accuracy](assets/phase1_5fold_accuracy_comparison.png) | ![5-Fold RSL Diagnostics](assets/phase2_5fold_rsl_diagnostics.png) |
 
 ---
 
