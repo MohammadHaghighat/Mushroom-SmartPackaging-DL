@@ -36,10 +36,13 @@ Mushroom-SmartPackaging-DL/
 │
 ├── 📂 notebooks/                    # End-to-End Integrated Pipelines
 │   ├── kaggle_mushroom_end2end_pipeline.ipynb                # Unified pipeline with domain transfer
-│   ├── kaggle-mushroom-end2end-pipeline-result.ipynb         # Executed End-to-End notebook with outputs
-│   ├── kaggle_mushroom_5fold_cross_validation.ipynb          # Sample-ID Group 5-Fold Cross-Validation pipeline
-│   ├── kaggle-mushroom-5fold-cross-validation-aresults.ipynb # Executed 5-Fold benchmark with outputs
-│   └── kaggle_mushroom_5fold_cross_validation_enhanced.ipynb # Enhanced 5-Fold with TTA & Ensemble
+│   ├── kaggle-mushroom-end2end-pipeline-result.ipynb         # Executed Single-Split
+│   ├── kaggle_mushroom_5fold_cross_validation.ipynb          # Baseline 5-Fold Template
+│   ├── kaggle-mushroom-5fold-cross-validation-aresults.ipynb # Executed Baseline 5-Fold Benchmark
+│   ├── kaggle_mushroom_5fold_cross_validation_enhanced.ipynb # Enhanced 5-Fold Template (TTA & Ensemble)
+│   ├── kaggle-mushroom-5fold-cross-validation-enhanced-results.ipynb # Executed Enhanced 5-Fold
+│   ├── kaggle_mushroom_5fold_cv_v2_film.ipynb                # Champion Template (FiLM & Label Smoothing)
+│   └── kaggle-mushroom-5fold-cv-v2-film-results.ipynb        # Executed Champion 5-Fold Benchmark (95.3% Acc / 0.86d MAE)
 │
 ├── 📂 assets/                       # Performance Curves, Confusion Matrices & Heatmaps
 │   ├── training_curves.png
@@ -51,7 +54,9 @@ Mushroom-SmartPackaging-DL/
 │   ├── rsl_actual_vs_pred_swin_t.png
 │   ├── rsl_test_samples_predictions.png
 │   ├── phase1_5fold_accuracy_comparison.png
-│   └── phase2_5fold_rsl_diagnostics.png
+│   ├── phase2_5fold_rsl_diagnostics.png
+│   ├── phase1_v2_accuracy_comparison.png
+│   └── phase2_v2_rsl_diagnostics.png
 │
 ├── splits.json                     # Deterministic Single Split (16 Train / 3 Val / 3 Test)
 ├── splits_cv5.json                 # Sample-ID Group 5-Fold Cross-Validation Partition Plan
@@ -159,10 +164,36 @@ To ensure generalizability across all 22 physical biological packages (eliminati
 
 > **Key Finding:** While Vision Transformers (Swin-T) exhibit a slight edge in discrete feature categorization, CNN architectures (ResNet-50) demonstrate statistically significant superior stability ($p < 0.05$) and consistency (3× lower variance across biological packages) for continuous shelf-life regression.
 
-#### 4. Enhanced 5-Fold Pipeline with TTA & Ensemble
-The enhanced notebook (`kaggle_mushroom_5fold_cross_validation_enhanced.ipynb`) introduces:
-* **4-View Test-Time Augmentation (TTA):** Dihedral invariant averaging over rotations and reflections.
-* **Cross-Architecture Ensemble:** Blends CNN local texture representations with ViT self-attention distributions ($0.5/0.5$ in classification, $0.6/0.4$ in RSL regression).
+#### 4. 🏆 Champion V2 5-Fold Benchmark (FiLM Conditioning & Advanced Fusion)
+The champion pipeline ([`kaggle-mushroom-5fold-cv-v2-film-results.ipynb`](notebooks/kaggle-mushroom-5fold-cv-v2-film-results.ipynb)) introduces:
+* **FiLM (Feature-wise Linear Modulation):** Instead of naive vector concatenation, active packaging treatment features ($\text{SKEO}$ / $\text{CEO}$) dynamically scale and shift visual feature channels: $\text{FiLM}(x, z) = \gamma(z) \odot x + \beta(z)$.
+* **4-View Dihedral TTA:** Averaging invariant predictions over $90^\circ, 180^\circ, 270^\circ$ rotations and horizontal reflections.
+* **Label Smoothing Regularization:** Mitigates overconfidence on borderline spoilage transitions.
+* **Optimal Ensemble Fusion:** Blends CNN local texture representations with ViT self-attention distributions.
+
+##### Phase 1: 5-Fold Spoilage Classification (Champion Benchmark)
+| Metric | ResNet-50 | ResNet-50 + TTA | Swin-T | Swin-T + TTA | **Ensemble + TTA (Champion)** |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Accuracy (%)** | 92.69 ± 1.38 | 93.67 ± 1.49 | 94.81 ± 1.87 | 95.11 ± 1.58 | **95.31 ± 1.32** |
+| **Macro F1-Score (%)** | 92.74 ± 1.38 | 93.76 ± 1.46 | 94.96 ± 1.79 | 95.21 ± 1.60 | **95.39 ± 1.40** |
+| **Weighted F1-Score (%)** | 92.67 ± 1.43 | 93.68 ± 1.51 | 94.83 ± 1.85 | 95.14 ± 1.56 | **95.33 ± 1.30** |
+| **Macro Precision (%)** | 93.16 ± 1.27 | 94.10 ± 1.37 | 95.21 ± 1.66 | 95.46 ± 1.50 | **95.54 ± 1.33** |
+| **Macro Recall (%)** | 92.64 ± 1.41 | 93.60 ± 1.49 | 94.88 ± 1.77 | 95.19 ± 1.55 | **95.34 ± 1.40** |
+| **Log-Loss** | 0.29 ± 0.02 | 0.27 ± 0.03 | 0.21 ± 0.05 | 0.20 ± 0.05 | **0.22 ± 0.03** |
+
+##### Phase 2: 5-Fold Remaining Shelf Life (RSL) FiLM Regression (Champion Benchmark)
+| Metric | ResNet-50 | **ResNet-50 + TTA (Best MAE)** | Swin-T | Swin-T + TTA | **Ensemble + TTA (Best $R^2$)** |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **MAE (Days)** | 0.914 ± 0.131 | **0.862 ± 0.114** (~20.7 h) | 1.247 ± 0.133 | 1.272 ± 0.129 | **0.885 ± 0.096** |
+| **RMSE (Days)** | 1.790 ± 0.185 | 1.660 ± 0.205 | 2.223 ± 0.225 | 2.242 ± 0.227 | **1.575 ± 0.219** |
+| **$R^2$ Score** | 0.943 ± 0.012 | 0.951 ± 0.012 | 0.912 ± 0.018 | 0.910 ± 0.018 | **0.955 ± 0.012** |
+| **MAPE (%)** | 13.77 ± 2.56 | 12.82 ± 2.55 | 14.70 ± 1.83 | 14.94 ± 2.05 | **12.32 ± 2.04** |
+| **MSE ($\text{Days}^2$)** | 3.24 ± 0.69 | 2.80 ± 0.68 | 4.99 ± 1.01 | 5.08 ± 1.03 | **2.53 ± 0.69** |
+
+> **Key Findings from Champion V2:**
+> 1. **30% Error Drop:** FiLM modulation slashed RSL regression error from 1.235 days to **0.862 days** (~20.7 hours), outperforming naive concatenation by a massive margin.
+> 2. **Cross-Package Reliability:** Classification accuracy reached **95.31%** while inter-fold variance fell to **±1.32%**, proving robustness across unobserved biological packs.
+> 3. **Statistical Significance:** Paired t-test confirms Ensemble+TTA significantly outperforms Swin-T baseline ($p = 0.0029$).
 
 ---
 
@@ -192,9 +223,16 @@ The enhanced notebook (`kaggle_mushroom_5fold_cross_validation_enhanced.ipynb`) 
 ![Test Predictions](assets/rsl_test_samples_predictions.png)
 
 ### 5-Fold Cross-Validation Statistical Diagnostics
+
+#### Baseline 5-Fold Diagnostics
 | Phase 1: 5-Fold Accuracy per Fold | Phase 2: Pooled 5-Fold RSL Error Distributions |
 | :---: | :---: |
 | ![5-Fold Accuracy](assets/phase1_5fold_accuracy_comparison.png) | ![5-Fold RSL Diagnostics](assets/phase2_5fold_rsl_diagnostics.png) |
+
+#### 🏆 Champion V2 (FiLM Conditioning & TTA Ensemble) Diagnostics
+| Phase 1: V2 Champion Accuracy per Fold | Phase 2: V2 Champion FiLM RSL Error Diagnostics |
+| :---: | :---: |
+| ![V2 Accuracy Comparison](assets/phase1_v2_accuracy_comparison.png) | ![V2 RSL Diagnostics](assets/phase2_v2_rsl_diagnostics.png) |
 
 ---
 
