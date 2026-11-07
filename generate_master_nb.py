@@ -388,7 +388,7 @@ eq_box = patches.FancyBboxPatch((8.8, 3.2), 3.4, 1.8, boxstyle="round,pad=0.2",
                                 facecolor='#ffffff', edgecolor='#d8b4fe', linewidth=1.5, zorder=3)
 ax.add_patch(eq_box)
 ax.text(10.5, 4.5, "FiLM Modulation Formula:", ha='center', va='center', fontsize=10, fontweight='bold', color='#7e22ce', zorder=4)
-ax.text(10.5, 3.9, r"$\mathbf{v}_{mod} = (1 + \gamma(\mathbf{z})) \odot \mathbf{v} + \beta(\mathbf{z})$",
+ax.text(10.5, 3.9, "v_mod = (1 + γ(z)) ⊙ v + β(z)",
         ha='center', va='center', fontsize=13, fontweight='bold', color='#0f172a', zorder=4)
 ax.text(10.5, 3.45, "Identity Init: γ=0, β=0 (Zero Degradation Jump)", ha='center', va='center', fontsize=8.5, color='#6b21a8', zorder=4)
 
