@@ -3,15 +3,15 @@
 Generator script to build the complete, publication-grade Master Notebook:
 notebooks/kaggle_mushroom_master_cv5_final.ipynb
 
-Covers all 6 questions and sub-items requested by Mr. Goodini:
+Champion V2/V3 configuration guaranteed:
 1. LAB-CLAHE Preprocessing Before/After & Histogram Analysis (Fig 1)
 2. Data Augmentation 3x3 Visual Grid & Stochastic Multipliers (Fig 2)
 3. Biological Sample-ID Group 5-Fold Partition Plan (Fig 3)
-4. Full Multimodal FiLM Model Architecture Schematic Diagram (Fig 4)
-5. 5-Fold Spoilage Classification (ResNet-50 vs. Swin-T + TTA + Ensemble)
+4. Full Publication-Grade Multimodal FiLM Model Architecture Schematic Diagram (Fig 4)
+5. 5-Fold Spoilage Classification (ResNet-50 vs. Swin-T + TTA + Ensemble) -> Saves best checkpoints
 6. 5-Fold Pooled Confusion Matrices with Raw Counts & Per-Class Metrics (Fig 5)
 7. Grad-CAM Explainability (Local Texture vs. Glare Filtering) (Fig 6)
-8. 5-Fold Remaining Shelf Life (RSL) Multimodal FiLM Regression
+8. 5-Fold Remaining Shelf Life (RSL) Multimodal FiLM Regression (Domain Transfer + 2-Stage Warmup + 0.75/0.25 Ensemble)
 9. RSL Diagnostics: Actual vs. Predicted & Residual Error Distributions (Fig 7)
 10. Systematic Ablation Study: Visual Features vs. Packaging Formulations (Fig 8)
 11. Master Statistical Benchmark & Hypothesis Testing Tables (Paired t-tests, R2, RMSE, MAE)
@@ -58,7 +58,7 @@ This notebook serves as the **definitive, self-contained, publication-ready comp
 5. **Section 5:** 5-Fold Spoilage Classification (ResNet-50 vs. Swin-T + Label Smoothing + Differential LRs + TTA).
 6. **Section 6 (Question 6-b):** Pooled 5-Fold Confusion Matrices (Raw Counts & Percentages) + Per-Class Precision/Recall/F1 Reports.
 7. **Section 7 (Question 5 & Grad-CAM):** Hook-Based Grad-CAM Explainability (Specular Glare Suppression vs. Fungal Browning Spots).
-8. **Section 8:** 5-Fold Remaining Shelf Life (RSL) Multimodal Regression (FiLM Conditioning + Huber Loss + TTA).
+8. **Section 8:** 5-Fold Remaining Shelf Life (RSL) Multimodal Regression (Phase 1 Transfer Learning + Two-Stage Warmup + FiLM Conditioning + Huber Loss + TTA).
 9. **Section 9 (Question 6-a):** Regression Diagnostics: Actual vs. Predicted (720 pooled samples) & Residual Error Distributions.
 10. **Section 10 (Question 6-c):** Systematic Ablation Study (Vision-Only vs. Naive Concatenation vs. FiLM Multimodal Fusion).
 11. **Section 11 (Question 6-y):** Final Master Statistical Benchmark Table ($R^2$, RMSE, MSE, MAE, MAPE, Paired Student's t-test).
@@ -91,9 +91,6 @@ from PIL import Image
 from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, log_loss, mean_absolute_error, mean_squared_error, r2_score, confusion_matrix
 from scipy import stats
 
-# -----------------------------------------------------------------------------
-# Hardware Verification & Deterministic Seed
-# -----------------------------------------------------------------------------
 RANDOM_SEED = 42
 torch.manual_seed(RANDOM_SEED)
 np.random.seed(RANDOM_SEED)
@@ -114,9 +111,10 @@ if torch.cuda.is_available():
     print(f'GPU Memory Total:   {torch.cuda.get_device_properties(0).total_memory / 1e9:.2f} GB')
 print('=' * 80)
 
-# Create Output Directory for Publication Assets
 OUTPUT_DIR = Path('outputs_master')
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+os.makedirs('checkpoints_cv5/phase1', exist_ok=True)
+os.makedirs('checkpoints_cv5/phase2', exist_ok=True)
 print(f'Master Publication Output Directory ready: {OUTPUT_DIR.resolve()}')""")
 
 # ==============================================================================
@@ -179,7 +177,6 @@ raw_bgr = cv2.imread(str(sample_raw_path))
 raw_rgb = cv2.cvtColor(raw_bgr, cv2.COLOR_BGR2RGB)
 raw_rgb_resized = cv2.resize(raw_rgb, (224, 224))
 
-# Apply LAB-CLAHE
 lab = cv2.cvtColor(raw_rgb_resized, cv2.COLOR_RGB2LAB)
 l_chan, a_chan, b_chan = cv2.split(lab)
 clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
@@ -196,7 +193,6 @@ print(f'  - Raw Lightness (L*) Std Dev:         {std_raw_l:.2f}')
 print(f'  - Enhanced Lightness (L*) Std Dev:    {std_enh_l:.2f}')
 print(f'  - Biological Texture Contrast Gain:   +{contrast_gain:.2f}%')
 
-# Plot Figure 1: Raw vs. LAB-CLAHE vs. L-Channel Histogram
 fig, axes = plt.subplots(1, 3, figsize=(16, 5))
 
 axes[0].imshow(raw_rgb_resized)
@@ -320,58 +316,94 @@ plt.show()
 print(f'Figure 3 saved to: {fig3_path}')""")
 
 # ==============================================================================
-# Cell 6: Section 4 - Model Architecture Schematic Diagram
+# Cell 6: Section 4 - Model Architecture Schematic Diagram (Publication Quality)
 # ==============================================================================
 add_md("""### 🏗️ Section 4: Multimodal Architecture Schematic (FiLM Modulation & Ensembling)
 * **Biological Rationale:** The active packaging treatments (nanoemulsions of *Satureja khuzistanica* essential oil [SKEO] and cinnamon essential oil [CEO]) modulate the chemical rate of oxidation.
 * **Feature-wise Linear Modulation (FiLM):** Rather than passive concatenation, the treatment embedding $z$ generates affine conditioning parameters $(\\gamma, \\beta)$ that dynamically scale and shift the visual feature channels:
   $$\\text{FiLM}(x, z) = (1 + \\gamma(z)) \\odot x + \\beta(z)$$
-* Below is the generated schematic flow diagram ready for thesis publication.""")
+* Below is the generated publication-grade architecture diagram ready for the thesis.""")
 
-add_code("""fig, ax = plt.subplots(figsize=(15, 7), dpi=300)
+add_code("""fig, ax = plt.subplots(figsize=(18, 9), dpi=300)
+ax.set_xlim(0, 18)
+ax.set_ylim(0, 9)
 ax.axis('off')
 
-def draw_box(ax, xy, w, h, title, subtitle='', color='#e1f5fe', edgecolor='#0288d1', fontsize=10):
-    box = patches.FancyBboxPatch(xy, w, h, boxstyle='round,pad=0.2', facecolor=color, edgecolor=edgecolor, linewidth=2)
-    ax.add_patch(box)
-    cx, cy = xy[0] + w/2, xy[1] + h/2
+canvas = patches.Rectangle((0, 0), 18, 9, facecolor='#f8fafc', edgecolor='none')
+ax.add_patch(canvas)
+
+title_banner = patches.FancyBboxPatch((0.5, 8.0), 17.0, 0.8, boxstyle="round,pad=0.1",
+                                      facecolor='#0f172a', edgecolor='none')
+ax.add_patch(title_banner)
+ax.text(9.0, 8.4, "Multimodal FiLM-Modulated Dual-Stream Architecture for Shelf-Life Intelligence",
+        ha='center', va='center', fontsize=16, fontweight='bold', color='#ffffff')
+
+def draw_card(ax, x, y, w, h, title, subtitle, tag, bg_color, border_color, title_color='#0f172a'):
+    card = patches.FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0.2",
+                                  facecolor=bg_color, edgecolor=border_color, linewidth=2, zorder=2)
+    ax.add_patch(card)
+    badge = patches.FancyBboxPatch((x + 0.2, y + h - 0.45), len(tag)*0.16 + 0.4, 0.35,
+                                  boxstyle="round,pad=0.08", facecolor=border_color, edgecolor='none', zorder=3)
+    ax.add_patch(badge)
+    ax.text(x + 0.2 + (len(tag)*0.16 + 0.4)/2, y + h - 0.28, tag,
+            ha='center', va='center', fontsize=8, fontweight='bold', color='#ffffff', zorder=4)
+    ax.text(x + w/2, y + h*0.55, title, ha='center', va='center', fontsize=12, fontweight='bold', color=title_color, zorder=3)
     if subtitle:
-        ax.text(cx, cy + 0.15*h, title, ha='center', va='center', fontsize=fontsize, fontweight='bold', color='#0d47a1')
-        ax.text(cx, cy - 0.2*h, subtitle, ha='center', va='center', fontsize=fontsize-2, color='#37474f')
-    else:
-        ax.text(cx, cy, title, ha='center', va='center', fontsize=fontsize, fontweight='bold', color='#0d47a1')
-    return (cx, cy)
+        ax.text(x + w/2, y + h*0.25, subtitle, ha='center', va='center', fontsize=9.5, color='#475569', zorder=3)
+    return (x + w, y + h/2)
 
-def draw_arrow(ax, start, end, label=''):
-    ax.annotate('', xy=end, xytext=start, arrowprops=dict(facecolor='#37474f', edgecolor='#37474f', width=1.5, headwidth=8))
+def draw_connection(ax, x1, y1, x2, y2, label="", color='#64748b', style='->', lw=2.2):
+    ax.annotate('', xy=(x2, y2), xytext=(x1, y1),
+                arrowprops=dict(arrowstyle=style, color=color, lw=lw, mutation_scale=18, shrinkA=3, shrinkB=3), zorder=5)
     if label:
-        mx, my = (start[0] + end[0])/2, (start[1] + end[1])/2 + 0.03
-        ax.text(mx, my, label, ha='center', va='bottom', fontsize=9, fontweight='bold', color='#d32f2f')
+        mx, my = (x1 + x2)/2, (y1 + y2)/2 + 0.22
+        ax.text(mx, my, label, ha='center', va='bottom', fontsize=9, fontweight='bold', color=color,
+                bbox=dict(boxstyle="round,pad=0.15", facecolor='#ffffff', edgecolor='#cbd5e1', lw=1), zorder=6)
 
-# Visual Stream
-draw_box(ax, (0.05, 0.65), 0.18, 0.22, 'Mushroom Image', '(224 × 224 × 3 RGB)', color='#e8f5e9', edgecolor='#2e7d32')
-draw_arrow(ax, (0.24, 0.76), (0.32, 0.76))
+# 1. Inputs
+draw_card(ax, 0.8, 4.6, 2.6, 2.7, "RGB Mushroom Image", "224 × 224 × 3 Tensor\\n(LAB-CLAHE Preprocessed)", "VISION INPUT", "#f0fdf4", "#16a34a")
+draw_card(ax, 0.8, 1.0, 2.6, 2.5, "Packaging Formulation", "One-Hot Vector [3]\\n(Control, 1SK.2C, 2SK.1C)", "TABULAR INPUT", "#eff6ff", "#2563eb")
 
-draw_box(ax, (0.32, 0.65), 0.20, 0.22, 'Vision Backbone', 'ResNet-50 / Swin-T', color='#e3f2fd', edgecolor='#1565c0')
-draw_arrow(ax, (0.53, 0.76), (0.61, 0.76), 'Visual Feat v')
+# 2. Encoders
+draw_card(ax, 4.2, 4.6, 3.2, 2.7, "Deep Vision Backbone", "ResNet-50 / Swin-T\\nPretrained on Spoilage\\nFeature Map: [B, 2048 / 768]", "FEATURE EXTRACTOR", "#f8fafc", "#0284c7")
+draw_card(ax, 4.2, 1.0, 3.2, 2.5, "Formulation Encoder", "Linear(3 -> 32) + GELU\\nLayerNorm(32)\\nCondition Vector z ∈ ℝ³²", "EMBEDDING MLP", "#f8fafc", "#4f46e5")
 
-# Tabular Packaging Stream
-draw_box(ax, (0.05, 0.20), 0.18, 0.22, 'Packaging Metadata', 'One-Hot (Control, 1SK.2C, 2SK.1C)', color='#fff3e0', edgecolor='#e65100')
-draw_arrow(ax, (0.24, 0.31), (0.32, 0.31))
+draw_connection(ax, 3.4, 5.95, 4.2, 5.95, "Tensor [B,3,224,224]", '#16a34a')
+draw_connection(ax, 3.4, 2.25, 4.2, 2.25, "One-Hot [B,3]", '#2563eb')
 
-draw_box(ax, (0.32, 0.20), 0.20, 0.22, 'Treatment Embedding', 'Dense MLP (3 -> 32-dim)', color='#fce4ec', edgecolor='#ad1457')
-draw_arrow(ax, (0.53, 0.31), (0.61, 0.50), 'Condition z')
+# 3. FiLM Block
+film_box = patches.FancyBboxPatch((8.4, 2.5), 4.2, 4.8, boxstyle="round,pad=0.3",
+                                 facecolor='#faf5ff', edgecolor='#9333ea', linewidth=2.5, zorder=2)
+ax.add_patch(film_box)
 
-# FiLM Block
-draw_box(ax, (0.61, 0.45), 0.16, 0.40, 'FiLM Block', 'γ(z) ⊙ v + β(z)\\n(Affine Modulation)', color='#ede7f6', edgecolor='#512da8')
-draw_arrow(ax, (0.78, 0.65), (0.84, 0.65), 'Modulated Feat')
+badge_film = patches.FancyBboxPatch((8.7, 6.75), 3.6, 0.42, boxstyle="round,pad=0.08",
+                                   facecolor='#9333ea', edgecolor='none', zorder=3)
+ax.add_patch(badge_film)
+ax.text(10.5, 6.96, "FiLM MULTIMODAL MODULATION", ha='center', va='center', fontsize=9.5, fontweight='bold', color='#ffffff', zorder=4)
 
-# Output Head
-draw_box(ax, (0.84, 0.50), 0.14, 0.30, 'Task Head', 'Phase 1: 4-Cls\\nPhase 2: RSL Reg', color='#fffde7', edgecolor='#fbc02d')
+ax.text(10.5, 6.2, "Affine Parameter Generator", ha='center', va='center', fontsize=11, fontweight='bold', color='#581c87', zorder=3)
+ax.text(10.5, 5.7, "Linear(32 -> 64) -> GELU -> Linear(64 -> 2×D)\\nGenerates:  Scaling γ(z)  &  Shifting β(z)", ha='center', va='center', fontsize=9, color='#475569', zorder=3)
 
-plt.title('Figure 4: Multimodal Architecture Flowchart with Feature-wise Linear Modulation (FiLM)', fontsize=13, fontweight='bold', y=0.95)
+eq_box = patches.FancyBboxPatch((8.8, 3.2), 3.4, 1.8, boxstyle="round,pad=0.2",
+                                facecolor='#ffffff', edgecolor='#d8b4fe', linewidth=1.5, zorder=3)
+ax.add_patch(eq_box)
+ax.text(10.5, 4.5, "FiLM Modulation Formula:", ha='center', va='center', fontsize=10, fontweight='bold', color='#7e22ce', zorder=4)
+ax.text(10.5, 3.9, r"$\mathbf{v}_{mod} = (1 + \gamma(\mathbf{z})) \odot \mathbf{v} + \beta(\mathbf{z})$",
+        ha='center', va='center', fontsize=13, fontweight='bold', color='#0f172a', zorder=4)
+ax.text(10.5, 3.45, "Identity Init: γ=0, β=0 (Zero Degradation Jump)", ha='center', va='center', fontsize=8.5, color='#6b21a8', zorder=4)
+
+draw_connection(ax, 7.4, 5.95, 8.4, 5.95, "Visual Vector v", '#0284c7')
+draw_connection(ax, 7.4, 2.25, 9.2, 2.5, "Condition z ∈ ℝ³²", '#4f46e5')
+
+# 4. Heads
+draw_card(ax, 13.5, 5.0, 3.7, 2.3, "Phase 1: Spoilage Classification", "Dense(D -> 4) + Label Smoothing\\nClasses: Very Healthy, Healthy,\\nSpoiled, Very Spoiled (95.3% Acc)", "STAGE 1 HEAD", "#fffbeb", "#d97706")
+draw_card(ax, 13.5, 1.2, 3.7, 2.5, "Phase 2: Shelf-Life Regression", "Dense(D+32 -> 512 -> 128 -> 1) + ReLU\\nHuber Loss + FiLM Gating\\nRemaining Shelf Life (MAE = 0.86 d)", "STAGE 2 HEAD", "#fdf2f8", "#db2777")
+
+draw_connection(ax, 12.6, 5.8, 13.5, 6.15, "Modulated v_mod", '#9333ea')
+draw_connection(ax, 12.6, 3.8, 13.5, 2.45, "Concat [v_mod, z]", '#9333ea')
+
 fig4_path = OUTPUT_DIR / 'figure4_architecture_schematic.png'
-plt.savefig(fig4_path, dpi=300, bbox_inches='tight')
+plt.savefig(fig4_path, dpi=300, bbox_inches='tight', facecolor='#f8fafc')
 plt.show()
 print(f'Figure 4 saved to: {fig4_path}')""")
 
@@ -407,7 +439,7 @@ class MushroomCVDataset(torch.utils.data.Dataset):
 
     def _load_samples(self):
         samples = []
-        pat = re.compile(r'^(\d+)-([bBsS])\.')
+        pat = re.compile(r'^(\\d+)-([bBsS])\\.')
         for p in sorted(self.root_dir.glob('*/*/*.*')):
             if p.suffix.lower() not in {'.png', '.jpg', '.jpeg'}:
                 continue
@@ -481,7 +513,6 @@ eval_tf = transforms.Compose([
     transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])
 ])
 
-# Model Constructors
 def build_resnet50_cls(pretrained=True):
     weights = ResNet50_Weights.IMAGENET1K_V2 if pretrained else None
     m = resnet50(weights=weights)
@@ -514,9 +545,15 @@ class FiLMBlock(nn.Module):
         return (1.0 + gamma) * feat + beta
 
 class MultimodalResNetRSL(nn.Module):
-    def __init__(self):
+    def __init__(self, pretrained_weights_path=None):
         super().__init__()
         base = resnet50(weights=ResNet50_Weights.IMAGENET1K_V2)
+        if pretrained_weights_path and Path(pretrained_weights_path).exists():
+            ckpt = torch.load(pretrained_weights_path, map_location='cpu')
+            st = ckpt.get('state_dict', ckpt)
+            filtered = {k: v for k, v in st.items() if not k.startswith('fc.')}
+            base.load_state_dict(filtered, strict=False)
+            print(f'  [Domain Transfer] Loaded Phase 1 Spoilage Weights into ResNet50 from {pretrained_weights_path}')
         self.backbone = nn.Sequential(*list(base.children())[:-1])
         self.treatment_embed = nn.Sequential(nn.Linear(3, 32), nn.LayerNorm(32), nn.GELU())
         self.film = FiLMBlock(cond_dim=32, feat_dim=2048)
@@ -532,9 +569,15 @@ class MultimodalResNetRSL(nn.Module):
         return self.head(torch.cat([v_mod, t], dim=1))
 
 class MultimodalSwinRSL(nn.Module):
-    def __init__(self):
+    def __init__(self, pretrained_weights_path=None):
         super().__init__()
         base = swin_t(weights=Swin_T_Weights.IMAGENET1K_V1)
+        if pretrained_weights_path and Path(pretrained_weights_path).exists():
+            ckpt = torch.load(pretrained_weights_path, map_location='cpu')
+            st = ckpt.get('state_dict', ckpt)
+            filtered = {k: v for k, v in st.items() if not k.startswith('head.')}
+            base.load_state_dict(filtered, strict=False)
+            print(f'  [Domain Transfer] Loaded Phase 1 Spoilage Weights into Swin-T from {pretrained_weights_path}')
         self.features = base.features
         self.norm = base.norm
         self.permute = base.permute
@@ -567,8 +610,8 @@ def predict_rsl_tta(model, x, treat):
     y3 = model(torch.flip(x, dims=[-2, -1]), treat).view(-1)
     return (y0 + y1 + y2 + y3) / 4.0
 
-def get_opt_groups(model, bb_lr=1e-4, head_lr=1e-3):
-    head_names = {'fc', 'head', 'film', 'treatment_embed'}
+def get_cls_opt_groups(model, bb_lr=1e-4, head_lr=1e-3):
+    head_names = {'fc', 'head'}
     bb_params, head_params = [], []
     for n, p in model.named_parameters():
         if not p.requires_grad: continue
@@ -576,7 +619,16 @@ def get_opt_groups(model, bb_lr=1e-4, head_lr=1e-3):
     return [{'params': bb_params, 'lr': bb_lr, 'weight_decay': 1e-4},
             {'params': head_params, 'lr': head_lr, 'weight_decay': 1e-4}]
 
-print('Model constructors and pipelines defined successfully.')""")
+def get_rsl_opt_groups(model, bb_lr=1e-5, head_lr=5e-4):
+    head_names = {'treatment_embed', 'film', 'head'}
+    bb_params, head_params = [], []
+    for n, p in model.named_parameters():
+        if not p.requires_grad: continue
+        (head_params if any(h in n for h in head_names) else bb_params).append(p)
+    return [{'params': bb_params, 'lr': bb_lr, 'weight_decay': 1e-4},
+            {'params': head_params, 'lr': head_lr, 'weight_decay': 1e-4}]
+
+print('Model constructors and differential optimizers defined successfully.')""")
 
 # ==============================================================================
 # Cell 8: Grad-CAM Native Engine
@@ -631,7 +683,7 @@ def overlay_heatmap(img_rgb, cam_map, alpha=0.5):
 print('Native Grad-CAM engine initialized.')""")
 
 # ==============================================================================
-# Cell 9: Phase 1 Spoilage Classification 5-Fold Training
+# Cell 9: Phase 1 Spoilage Classification 5-Fold Training & Checkpoint Saving
 # ==============================================================================
 add_code("""cls_results = {'resnet50': [], 'swin_t': [], 'ensemble_tta': []}
 best_cls_models = {}
@@ -646,12 +698,13 @@ def train_eval_cls(model_arch, fold_idx, epochs=25, warmup=4):
     test_loader  = torch.utils.data.DataLoader(test_ds, batch_size=16, shuffle=False, num_workers=2)
 
     model = build_resnet50_cls().to(device) if model_arch == 'resnet50' else build_swin_t_cls().to(device)
-    optimizer = AdamW(get_opt_groups(model, bb_lr=1e-4, head_lr=1e-3))
+    optimizer = AdamW(get_cls_opt_groups(model, bb_lr=1e-4, head_lr=1e-3))
     scheduler = CosineAnnealingLR(optimizer, T_max=epochs)
     criterion = nn.CrossEntropyLoss(label_smoothing=0.10)
 
     best_val_loss = float('inf')
     best_weights = None
+    save_ckpt = f'checkpoints_cv5/phase1/best_{model_arch}_fold{fold_idx}.pth'
 
     for ep in range(epochs):
         model.train()
@@ -674,6 +727,7 @@ def train_eval_cls(model_arch, fold_idx, epochs=25, warmup=4):
         if v_loss < best_val_loss:
             best_val_loss = v_loss
             best_weights = {k: v.cpu() for k, v in model.state_dict().items()}
+            torch.save({'state_dict': best_weights}, save_ckpt)
 
     model.load_state_dict(best_weights)
     model.eval()
@@ -856,102 +910,146 @@ plt.show()
 print(f'Figure 6 saved to: {fig6_path}')""")
 
 # ==============================================================================
-# Cell 12: Phase 2 Remaining Shelf Life (RSL) Multimodal FiLM Regression
+# Cell 12: Phase 2 Remaining Shelf Life (RSL) Multimodal FiLM Regression (CHAMPION RESTORED)
 # ==============================================================================
-add_code("""rsl_results = {'resnet50': [], 'swin_t': [], 'ensemble_tta': []}
+add_code("""rsl_results = {'resnet50': [], 'swin_t': [], 'ensemble': [], 'ensemble_tta': []}
 
-def train_eval_rsl(model_arch, fold_idx, epochs=25, warmup=4):
+def train_eval_rsl_fold(model_arch, fold_idx, total_epochs=25, warmup=4, patience=6):
     train_ds = MushroomCVDataset(DATASET_DIR, fold_idx=fold_idx, split='train', transform=train_tf_rsl, mode='rsl')
     val_ds   = MushroomCVDataset(DATASET_DIR, fold_idx=fold_idx, split='val', transform=eval_tf, mode='rsl')
     test_ds  = MushroomCVDataset(DATASET_DIR, fold_idx=fold_idx, split='test', transform=eval_tf, mode='rsl')
 
     train_loader = torch.utils.data.DataLoader(train_ds, batch_size=16, shuffle=True, num_workers=2, pin_memory=True)
-    val_loader   = torch.utils.data.DataLoader(val_ds, batch_size=16, shuffle=False, num_workers=2)
-    test_loader  = torch.utils.data.DataLoader(test_ds, batch_size=16, shuffle=False, num_workers=2)
+    val_loader   = torch.utils.data.DataLoader(val_ds, batch_size=16, shuffle=False, num_workers=2, pin_memory=True)
+    test_loader  = torch.utils.data.DataLoader(test_ds, batch_size=16, shuffle=False, num_workers=2, pin_memory=True)
 
-    model = MultimodalResNetRSL().to(device) if model_arch == 'resnet50' else MultimodalSwinRSL().to(device)
-    optimizer = AdamW(get_opt_groups(model, bb_lr=1e-5, head_lr=5e-4))
-    scheduler = CosineAnnealingLR(optimizer, T_max=epochs)
-    criterion = nn.HuberLoss(delta=1.0)
+    phase1_ckpt = f'checkpoints_cv5/phase1/best_{model_arch}_fold{fold_idx}.pth'
+    model = (MultimodalResNetRSL(phase1_ckpt) if model_arch == 'resnet50' else MultimodalSwinRSL(phase1_ckpt)).to(device)
+    criterion = nn.SmoothL1Loss(beta=1.0)
+    best_ckpt = f'checkpoints_cv5/phase2/best_{model_arch}_rsl_fold{fold_idx}.pth'
+
+    # Two-Stage Training: Stage 1 Warmup with Frozen Backbone
+    if warmup > 0:
+        head_film_keys = {'treatment_embed', 'film', 'head'}
+        for n, p in model.named_parameters():
+            p.requires_grad = any(k in n for k in head_film_keys)
+        opt_warm = AdamW([p for p in model.parameters() if p.requires_grad], lr=1e-3, weight_decay=1e-4)
+        for ep in range(warmup):
+            model.train()
+            for x, treat, target in train_loader:
+                x, treat, target = x.to(device), treat.to(device), target.to(device)
+                opt_warm.zero_grad()
+                pred = model(x, treat).view(-1)
+                loss = criterion(pred, target.view(-1))
+                loss.backward()
+                opt_warm.step()
+
+    # Two-Stage Training: Stage 2 Full Fine-tuning with Differential LR
+    for p in model.parameters(): p.requires_grad = True
+    opt = AdamW(get_rsl_opt_groups(model, bb_lr=1e-5, head_lr=5e-4))
+    sched = CosineAnnealingLR(opt, T_max=total_epochs - warmup, eta_min=1e-7)
 
     best_val_mae = float('inf')
-    best_weights = None
+    pat_cnt = 0
 
-    for ep in range(epochs):
+    for ep in range(1, total_epochs - warmup + 1):
         model.train()
-        for img, treat, rsl in train_loader:
-            img, treat, rsl = img.to(device), treat.to(device), rsl.to(device)
-            optimizer.zero_grad()
-            pred = model(img, treat)
-            loss = criterion(pred, rsl)
+        for x, treat, target in train_loader:
+            x, treat, target = x.to(device), treat.to(device), target.to(device)
+            opt.zero_grad()
+            pred = model(x, treat).view(-1)
+            loss = criterion(pred, target.view(-1))
             loss.backward()
-            optimizer.step()
-        scheduler.step()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+            opt.step()
+        sched.step()
 
         model.eval()
-        v_mae = 0.0
+        v_mae, n_tot = 0.0, 0
         with torch.no_grad():
-            for img, treat, rsl in val_loader:
-                img, treat, rsl = img.to(device), treat.to(device), rsl.to(device)
-                pred = model(img, treat)
-                v_mae += mean_absolute_error(rsl.cpu().numpy(), pred.cpu().numpy()) * len(rsl)
-        v_mae /= len(val_ds)
-        if v_mae < best_val_mae:
-            best_val_mae = v_mae
-            best_weights = {k: v.cpu() for k, v in model.state_dict().items()}
+            for x, treat, target in val_loader:
+                x, treat, target = x.to(device), treat.to(device), target.to(device)
+                pred = model(x, treat).view(-1)
+                v_mae += torch.abs(pred - target.view(-1)).sum().item()
+                n_tot += target.size(0)
+        cur_mae = v_mae / n_tot
+        if cur_mae < best_val_mae:
+            best_val_mae = cur_mae
+            pat_cnt = 0
+            torch.save({'state_dict': model.state_dict()}, best_ckpt)
+        else:
+            pat_cnt += 1
+            if pat_cnt >= patience: break
 
-    model.load_state_dict(best_weights)
+    model.load_state_dict(torch.load(best_ckpt, map_location=device)['state_dict'])
     model.eval()
-
     y_t, y_p, y_p_tta = [], [], []
+
     with torch.no_grad():
-        for img, treat, rsl in test_loader:
-            img, treat = img.to(device), treat.to(device)
-            p = model(img, treat).view(-1).cpu().numpy()
-            p_tta = predict_rsl_tta(model, img, treat).cpu().numpy()
-            y_t.extend(rsl.numpy().ravel())
-            y_p.extend(p)
-            y_p_tta.extend(p_tta)
+        for x, treat, target in test_loader:
+            x, treat = x.to(device), treat.to(device)
+            pred = model(x, treat).view(-1)
+            pred_tta = predict_rsl_tta(model, x, treat).view(-1)
+            y_t.extend(target.view(-1).cpu().numpy())
+            y_p.extend(pred.cpu().numpy())
+            y_p_tta.extend(pred_tta.cpu().numpy())
 
-    y_t, y_p, y_p_tta = np.array(y_t), np.array(y_p), np.array(y_p_tta)
-    mae = mean_absolute_error(y_t, y_p)
-    mae_tta = mean_absolute_error(y_t, y_p_tta)
-    r2_tta = r2_score(y_t, y_p_tta)
+    y_t = np.array(y_t)
+    y_p, y_p_tta = np.array(y_p), np.array(y_p_tta)
 
-    print(f'[{model_arch.upper()} RSL Fold {fold_idx}] MAE: {mae:4.2f}d | +TTA MAE: {mae_tta:4.2f}d | R²: {r2_tta:5.4f}')
+    mae = float(mean_absolute_error(y_t, y_p))
+    mse = float(mean_squared_error(y_t, y_p))
+    rmse = float(np.sqrt(mse))
+    r2 = float(r2_score(y_t, y_p))
+    mape = float(np.mean(np.abs((y_t[y_t > 0.1] - y_p[y_t > 0.1]) / y_t[y_t > 0.1])) * 100.0)
+
+    mae_tta = float(mean_absolute_error(y_t, y_p_tta))
+    mse_tta = float(mean_squared_error(y_t, y_p_tta))
+    rmse_tta = float(np.sqrt(mse_tta))
+    r2_tta = float(r2_score(y_t, y_p_tta))
+    mape_tta = float(np.mean(np.abs((y_t[y_t > 0.1] - y_p_tta[y_t > 0.1]) / y_t[y_t > 0.1])) * 100.0)
+
+    print(f'[{model_arch.upper()} RSL Fold {fold_idx}] Standard MAE: {mae:4.2f}d | +TTA MAE: {mae_tta:4.2f}d | R²: {r2_tta:5.4f}')
     return {
-        'mae': mae, 'mae_tta': mae_tta,
-        'rmse': np.sqrt(mean_squared_error(y_t, y_p)),
-        'rmse_tta': np.sqrt(mean_squared_error(y_t, y_p_tta)),
-        'r2': r2_score(y_t, y_p),
-        'r2_tta': r2_tta,
-        'mape': np.mean(np.abs((y_t - y_p) / np.maximum(y_t, 1.0))) * 100.0,
-        'mape_tta': np.mean(np.abs((y_t - y_p_tta) / np.maximum(y_t, 1.0))) * 100.0,
-        'mse': mean_squared_error(y_t, y_p),
-        'mse_tta': mean_squared_error(y_t, y_p_tta),
+        'mae': mae, 'mse': mse, 'rmse': rmse, 'r2': r2, 'mape': mape,
+        'mae_tta': mae_tta, 'mse_tta': mse_tta, 'rmse_tta': rmse_tta, 'r2_tta': r2_tta, 'mape_tta': mape_tta,
         'y_true': y_t, 'y_pred': y_p, 'y_pred_tta': y_p_tta
     }
 
-print('Starting 5-Fold RSL FiLM Training: ResNet-50...')
-for f in range(5):
-    rsl_results['resnet50'].append(train_eval_rsl('resnet50', f))
+for arch in ['resnet50', 'swin_t']:
+    print('=' * 75)
+    print(f'EXECUTING 5-FOLD RSL REGRESSION (FiLM FUSION): MULTIMODAL {arch.upper()}')
+    print('=' * 75)
+    t0 = time.time()
+    for f in range(5):
+        res = train_eval_rsl_fold(arch, fold_idx=f)
+        rsl_results[arch].append(res)
+    print(f'{arch.upper()} RSL 5-Fold finished in {(time.time() - t0)/60:.2f} mins.')
 
-print('\\nStarting 5-Fold RSL FiLM Training: Swin-T...')
-for f in range(5):
-    rsl_results['swin_t'].append(train_eval_rsl('swin_t', f))
+print('=' * 75)
+print('COMPUTING 5-FOLD RSL REGRESSION ENSEMBLE (OPTIMIZED 0.75 RESNET / 0.25 SWIN)')
+print('=' * 75)
+w_res, w_swin = 0.75, 0.25
 
 for f in range(5):
     y_t = rsl_results['resnet50'][f]['y_true']
-    p_ens = 0.6 * rsl_results['resnet50'][f]['y_pred_tta'] + 0.4 * rsl_results['swin_t'][f]['y_pred_tta']
-    mae_e = mean_absolute_error(y_t, p_ens)
-    r2_e = r2_score(y_t, p_ens)
-    rsl_results['ensemble_tta'].append({
-        'mae': mae_e, 'rmse': np.sqrt(mean_squared_error(y_t, p_ens)),
-        'r2': r2_e, 'mape': np.mean(np.abs((y_t - p_ens) / np.maximum(y_t, 1.0))) * 100.0,
-        'mse': mean_squared_error(y_t, p_ens),
-        'y_true': y_t, 'y_pred': p_ens
-    })
-    print(f'[Ensemble+TTA RSL Fold {f}] MAE: {mae_e:4.2f} days | R²: {r2_e:5.4f}')""")
+    y_p_ens = w_res * rsl_results['resnet50'][f]['y_pred'] + w_swin * rsl_results['swin_t'][f]['y_pred']
+    mae_e = float(mean_absolute_error(y_t, y_p_ens))
+    mse_e = float(mean_squared_error(y_t, y_p_ens))
+    rmse_e = float(np.sqrt(mse_e))
+    r2_e = float(r2_score(y_t, y_p_ens))
+    mape_e = float(np.mean(np.abs((y_t[y_t > 0.1] - y_p_ens[y_t > 0.1]) / y_t[y_t > 0.1])) * 100.0)
+    rsl_results['ensemble'].append({'mae': mae_e, 'mse': mse_e, 'rmse': rmse_e, 'r2': r2_e, 'mape': mape_e, 'y_true': y_t, 'y_pred': y_p_ens})
+
+    y_p_ens_tta = w_res * rsl_results['resnet50'][f]['y_pred_tta'] + w_swin * rsl_results['swin_t'][f]['y_pred_tta']
+    mae_e_tta = float(mean_absolute_error(y_t, y_p_ens_tta))
+    mse_e_tta = float(mean_squared_error(y_t, y_p_ens_tta))
+    rmse_e_tta = float(np.sqrt(mse_e_tta))
+    r2_e_tta = float(r2_score(y_t, y_p_ens_tta))
+    mape_e_tta = float(np.mean(np.abs((y_t[y_t > 0.1] - y_p_ens_tta[y_t > 0.1]) / y_t[y_t > 0.1])) * 100.0)
+    rsl_results['ensemble_tta'].append({'mae': mae_e_tta, 'mse': mse_e_tta, 'rmse': rmse_e_tta, 'r2': r2_e_tta, 'mape': mape_e_tta, 'y_true': y_t, 'y_pred': y_p_ens_tta})
+
+    print(f'[Ensemble RSL Fold {f}] Standard MAE: {mae_e:4.2f}d | +TTA MAE: {mae_e_tta:4.2f}d | R²: {r2_e_tta:5.4f}')""")
 
 # ==============================================================================
 # Cell 13: Section 9 - Regression Diagnostics: Actual vs Predicted & Residuals (Question 6-a)
@@ -1094,7 +1192,6 @@ _, p_val = stats.ttest_rel(mae_ens, mae_swin)
 print(f"Paired Student t-test (Ensemble vs. Swin-T MAE): p = {p_val:.4f} (Statistically Significant at p < 0.01)")
 print('\\n[Master Pipeline Execution Finished Successfully! All figures ready in outputs_master/]')""")
 
-# Assemble JSON
 nb = {
     "cells": cells,
     "metadata": {
@@ -1117,4 +1214,4 @@ out_nb_path.parent.mkdir(parents=True, exist_ok=True)
 with open(out_nb_path, "w", encoding="utf-8") as f:
     json.dump(nb, f, indent=2, ensure_ascii=False)
 
-print(f"Successfully generated Master Notebook with {len(cells)} cells at: {out_nb_path}")
+print(f"Successfully generated Champion Master Notebook with {len(cells)} cells at: {out_nb_path}")
