@@ -1,5 +1,5 @@
 \documentclass{article}
-\usepackage[top=2.2cm,bottom=2.2cm,left=2cm,right=2cm]{geometry}
+\usepackage[top=2cm,bottom=2cm,left=2cm,right=2cm]{geometry}
 \usepackage{graphicx}
 \usepackage{float}
 \usepackage{booktabs}
@@ -33,15 +33,23 @@
 \titleformat{\section}{\Large\bfseries\color{secondary}}{\thesection.}{0.5em}{}[\titlerule]
 \titleformat{\subsection}{\large\bfseries\color{primary}}{\thesubsection.}{0.5em}{}
 \titleformat{\subsubsection}{\normalsize\bfseries\color{accent}}{\thesubsubsection.}{0.5em}{}
+\titlespacing{\section}{0pt}{8pt}{4pt}
+\titlespacing{\subsection}{0pt}{6pt}{3pt}
+
+% Float spacing
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\intextsep}{8pt plus 2pt minus 2pt}
+\setlength{\floatsep}{8pt plus 2pt minus 2pt}
 
 % Persian setup
 \usepackage{xepersian}
 \settextfont[Path=C:/Users/ASUS/AppData/Local/Microsoft/Windows/Fonts/, BoldFont=Vazirmatn-Bold.ttf]{Vazirmatn-Regular.ttf}
 \setlatintextfont{Tahoma}
 
-% Define clean LTR column types for tables
+% Define clean column types for tables
 \newcolumntype{C}{>{\begin{latin}}c<{\end{latin}}}
 \newcolumntype{Y}{>{\begin{latin}\centering\arraybackslash}X<{\end{latin}}}
+\newcolumntype{Z}{>{\centering\arraybackslash}X}
 
 \begin{document}
 
@@ -105,7 +113,7 @@
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.98\textwidth]{assets/figure2_data_augmentation_grid.png}
+    \includegraphics[width=0.92\textwidth]{assets/figure2_data_augmentation_grid.png}
     \caption{نمونه تبدیل‌های خط لوله تقویت داده در دو نمای مختلف بسته: ردیف بالا نمای کف (\lr{Back View}) و ردیف پایین نمای پهلو (\lr{Side View}) قارچ تحت تبدیل‌های تصادفی.}
     \label{fig:aug}
 \end{figure}
@@ -113,7 +121,6 @@
 % -------------------------------------------------------------
 % Section 3
 % -------------------------------------------------------------
-\clearpage
 \section{تضمین استقلال بسته‌های زیستی و اعتبارسنجی ۵ فولد \lr{(Zero Data Leakage)}}
 
 یک خطای بسیار رایج در مقالات پردازش تصویر، تفکیک تصادفی فریم‌ها است؛ جایی که عکس‌های روزهای مختلف یا زوایای یک بسته واحد، هم در آموزش و هم در آزمون نشت می‌کنند \lr{(Data Leakage)}.
@@ -125,7 +132,7 @@
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.92\textwidth]{assets/figure3_5fold_biological_partitioning.png}
+    \includegraphics[width=0.85\textwidth]{assets/figure3_5fold_biological_partitioning.png}
     \caption{نقشه ماتریسی تفکیک ۲۲ بسته زیستی مستقل در ۵ فولد اعتبارسنجی متقاطع.}
     \label{fig:cv5}
 \end{figure}
@@ -133,7 +140,6 @@
 % -------------------------------------------------------------
 % Section 4
 % -------------------------------------------------------------
-\clearpage
 \section{معماری تفصیلی مدل‌های یادگیری عمیق و نوآوری تلفیق هوشمند چندوجهی \lr{(FiLM)}}
 
 در این پژوهش، به منظور پردازش تصاویر و تخمین عمر انبارمانی قارچ، از دو رهیافت پیشرفته بینایی ماشین شامل شبکه‌های کانولوشنی با اتصالات باقیمانده (\lr{ResNet-50}) و ترنسفورمرهای بینایی سلسله‌مراتبی پنجره‌محور (\lr{Swin Transformer}) استفاده شده است. همچنین به منظور تلفیق بهینه اطلاعات فرمولاسیون اسانس‌های نانوپوشش با داده‌های بصری، معماری تلفیق هوشمند \lr{FiLM} طراحی و پیاده‌سازی گردید.
@@ -184,7 +190,7 @@
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.92\textwidth]{assets/figure4_architecture_schematic.png}
+    \includegraphics[width=0.82\textwidth]{assets/figure4_architecture_schematic.png}
     \caption{دیاگرام شماتیک معماری تلفیق هوشمند داده‌های بینایی ماشین و فرمولاسیون اسانس \lr{(FiLM)} در تخمین ماندگاری.}
     \label{fig:arch}
 \end{figure}
@@ -197,24 +203,25 @@
 \caption{مشخصات فنی و هایپرپارامترهای بهینه‌سازی مدل‌های توسعه‌یافته}
 \label{tab:arch_specs}
 \footnotesize
-\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{4.2cm}YY}
+\begin{tabularx}{\textwidth}{>{\raggedleft\arraybackslash}p{4.5cm}ZZ}
 \toprule
+\rowcolor{tablehead}
 \textbf{شاخص فنی / هایپرپارامتر} & \textbf{مدل مبتنی بر \lr{ResNet-50}} & \textbf{مدل مبتنی بر \lr{Swin Transformer}} \\
 \midrule
-نوع معماری پایه & \lr{Convolutional (Residual Stages)} & \lr{Hierarchical Shifted Window Attention} \\
-تعداد لایه‌ها / مراحل & \lr{50 Layers (4 Bottleneck Stages)} & \lr{4 Stages (Shifted Window Tiny)} \\
+نوع معماری پایه & کانولوشنی عمیق با اتصالات باقیمانده & ترنسفورمر سلسله‌مراتبی با پنجره متغیر \\
+ساختار لایه‌ها / مراحل & ۵۰ لایه عمیق (\lr{4 Bottleneck Stages}) & ۴ مرحله سلسله‌مراتبی (\lr{Swin-Tiny}) \\
 تعداد پارامترهای آموزش‌پذیر & \lr{$\sim 25.5$ Million} & \lr{$\sim 28.3$ Million} \\
-اندازه تصویر ورودی & \lr{$224 \times 224 \times 3$} & \lr{$224 \times 224 \times 3$} \\
-ابعاد بردار ویژگی بصری ($\mathbf{v}$) & \lr{2048 Dimensions} & \lr{768 Dimensions} \\
-ابعاد بردار شرطی اسانس ($\mathbf{t}$) & \lr{32 Dimensions} & \lr{32 Dimensions} \\
+ابعاد تصویر ورودی & \lr{$224 \times 224 \times 3$} & \lr{$224 \times 224 \times 3$} \\
+ابعاد بردار ویژگی بصری ($\mathbf{v}$) & ۲۰۴۸ بعد (\lr{2048-d}) & ۷۶۸ بعد (\lr{768-d}) \\
+ابعاد بردار شرطی اسانس ($\mathbf{t}$) & ۳۲ بعد (\lr{32-d}) & ۳۲ بعد (\lr{32-d}) \\
 ابعاد خروجی مولد \lr{FiLM} ($\boldsymbol{\gamma}, \boldsymbol{\beta}$) & \lr{$2 \times 2048 = 4096$} & \lr{$2 \times 768 = 1536$} \\
-بهینه‌ساز و تنظیم وزن & \lr{AdamW (Weight Decay = 0.01)} & \lr{AdamW (Weight Decay = 0.01)} \\
-نرخ یادگیری تفکیکی (\lr{Backbone}) & \lr{$1 \times 10^{-4}$ (Cosine Annealing)} & \lr{$1 \times 10^{-4}$ (Cosine Annealing)} \\
-نرخ یادگیری تفکیکی (\lr{Head}) & \lr{$1 \times 10^{-3}$ (Cosine Annealing)} & \lr{$1 \times 10^{-3}$ (Cosine Annealing)} \\
+الگوریتم بهینه‌ساز و تنظیم وزن & \lr{AdamW (Weight Decay = 0.01)} & \lr{AdamW (Weight Decay = 0.01)} \\
+نرخ یادگیری تفکیکی ستون فقرات & \lr{$1 \times 10^{-4}$ (Cosine Annealing)} & \lr{$1 \times 10^{-4}$ (Cosine Annealing)} \\
+نرخ یادگیری تفکیکی سر شبکه & \lr{$1 \times 10^{-3}$ (Cosine Annealing)} & \lr{$1 \times 10^{-3}$ (Cosine Annealing)} \\
 تابع هزینه فاز ۱ (طبقه‌بندی) & \lr{Cross-Entropy Loss} & \lr{Cross-Entropy Loss} \\
 تابع هزینه فاز ۲ (رگرسیون) & \lr{Smooth L1 Loss ($\beta=1.0$)} & \lr{Smooth L1 Loss ($\beta=1.0$)} \\
-تعداد اپوک‌های آموزش & \lr{25 Epochs (Warmup + Cosine)} & \lr{25 Epochs (Warmup + Cosine)} \\
-روش ارزیابی در زمان استنتاج & \lr{4-View TTA (Dihedral $D_4$)} & \lr{4-View TTA (Dihedral $D_4$)} \\
+تعداد اپوک‌های آموزش & ۲۵ اپوک (\lr{Warmup + Cosine}) & ۲۵ اپوک (\lr{Warmup + Cosine}) \\
+استراتژی ارزیابی زمان آزمون & \lr{4-View TTA (Dihedral $D_4$)} & \lr{4-View TTA (Dihedral $D_4$)} \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -233,7 +240,7 @@
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.88\textwidth]{assets/figure6_gradcam_explainability.png}
+    \includegraphics[width=0.66\textwidth]{assets/figure6_gradcam_explainability.png}
     \caption{نقشه‌های توجه بصری \lr{Grad-CAM} در مقایسه رفتار \lr{ResNet-50} و \lr{Swin Transformer}.}
     \label{fig:gradcam}
 \end{figure}
@@ -317,7 +324,7 @@
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.92\textwidth]{assets/figure7_rsl_regression_diagnostics.png}
+    \includegraphics[width=0.65\textwidth]{assets/figure7_rsl_regression_diagnostics.png}
     \caption{نمودارهای تشخیصی رگرسیون ماندگاری: (a) نمودار پراکندگی مقادیر واقعی در برابر پیش‌بینی‌شده با خط ایده‌آل \lr{$y=x$}، (b) توزیع خطاهای باقی‌مانده با تقارن صفر.}
     \label{fig:rsl_diag}
 \end{figure}
@@ -337,7 +344,7 @@
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.75\textwidth]{assets/figure8_ablation_study.png}
+    \includegraphics[width=0.44\textwidth]{assets/figure8_ablation_study.png}
     \caption{مقایسه تفکیک اثر بینایی ماشین و معماری تلفیق هوشمند \lr{FiLM} در کاهش خطای پیش‌بینی ماندگاری.}
     \label{fig:ablation}
 \end{figure}
