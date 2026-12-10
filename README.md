@@ -171,11 +171,11 @@ python -m src.train --data-dir preprocessed_224 --ckpt-dir checkpoints_cv5 --fol
 ## 📜 Citation & License
 
 ```bibtex
-@mastersthesis{Haghighat2026MushroomPackaging,
-  author = {Mohammad Haghighat},
-  title  = {Two-Stage Computer Vision System for Non-Destructive Spoilage Monitoring and Shelf-Life Prediction of Active Packaged White Button Mushrooms},
-  school = {Master of Science Thesis in Food Science and Technology},
-  year   = {2026}
+@misc{Haghighat2026MushroomPackaging,
+  author       = {Mohammad Haghighat},
+  title        = {Two-Stage Computer Vision System for Non-Destructive Spoilage Monitoring and Shelf-Life Prediction of Active Packaged White Button Mushrooms},
+  year         = {2026},
+  howpublished = {\url{https://github.com/MohammadHaghighat/Mushroom-SmartPackaging-DL}}
 }
 ```
 
