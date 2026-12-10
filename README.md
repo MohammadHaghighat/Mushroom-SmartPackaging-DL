@@ -80,7 +80,6 @@ Evaluated under strict **Sample-ID Biological Group 5-Fold Cross-Validation** ($
   A stage-gated cascaded conditioning pipeline utilizing **Feature-wise Linear Modulation (FiLM)** and multi-scale **Concat-Pooling** achieves an unprecedented **MAE of 0.599 ± 0.151 days (~14.4 hours)**, **RMSE of 1.292 ± 0.383 days**, **$R^2$ score of 0.959 ± 0.024**, and **MAPE of 8.44 ± 1.41%** (achieving the industry golden standard of $< 10\%$).
 
 ## 🔬 Experimental Framework
-📄 **Full Technical Report (Persian XeLaTeX Document):** [`report_goodini.pdf`](report_goodini.pdf)
 
 ### Active Packaging Formulations:
 * **Control:** Standard packaging without active additives (Baseline spoilage onset: **Day 7**).
@@ -308,8 +307,6 @@ Mushroom-SmartPackaging-DL/
 │   ├── kaggle_mushroom_cascaded_v3.ipynb           # Executable Cascaded V3 Notebook
 │   └── kaggle-mushroom-cascaded-v3-results.ipynb   # Executed Benchmark on Tesla T4 GPU
 │
-├── report_goodini.tex                           # Master XeLaTeX source code (Vazirmatn)
-├── report_goodini.pdf                           # Final 7-page technical document
 ├── splits_cv5.json                              # Deterministic biological split dictionary
 ├── requirements.txt                             # Python dependencies
 ├── LICENSE                                      # MIT Open Source License

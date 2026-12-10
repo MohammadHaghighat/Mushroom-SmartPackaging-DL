@@ -34,12 +34,13 @@ env/
 .DS_Store
 Thumbs.db
 
-# LaTeX Auxiliary files
+# LaTeX Auxiliary files & local Persian report
 *.aux
 *.log
 *.out
 *.synctex.gz
 *.toc
+report_goodini.*
 
 # Temporary package directories & ZIP archives
 Mushroom_Package_Final/
