@@ -49,6 +49,26 @@ New folder/
 test_decoupled_architecture.py
 generate_food_science_report.py
 kaggle_results/
-assets/figure_decoupled_benchmark_test.png
+
+# Local-only legacy experiments & intermediate assets (kept on disk, excluded from GitHub)
+1_Quality_Classification/
+2_Shelf_Life_Regression/
+create_architecture_diagram.py
+create_cascaded_v3_notebook.py
+generate_master_nb.py
+splits.json
+notebooks/*5fold*
+notebooks/*end2end*
+notebooks/*master*
+assets/Dual-Backbone*
+assets/cm_*
+assets/figure3_5fold_*
+assets/figure_*
+assets/gradcam_*
+assets/phase*
+assets/rsl_*
+assets/training_curves.png
+assets/RSL Prediction Pipeline Infographic.png
+
 
 
