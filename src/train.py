@@ -6,11 +6,17 @@ from pathlib import Path
 import numpy as np
 import torch
 import torch.nn as nn
-from sklearn.metrics import accuracy_score, f1_score, mean_absolute_error, r2_score
+from sklearn.metrics import (
+    accuracy_score,
+    f1_score,
+    mean_absolute_error,
+    mean_squared_error,
+    r2_score,
+)
 from torch.optim import AdamW
 from torch.optim.lr_scheduler import CosineAnnealingLR
 
-from .dataset import MushroomCVDataset, get_transforms
+from .dataset import MushroomCVDataset, get_transforms, load_cv_splits
 from .models import (
     CascadedResNetRSL,
     build_resnet50_cls,
@@ -35,23 +41,50 @@ def _split_opt_groups(model: nn.Module, head_prefixes: set[str], bb_lr: float, h
     ]
 
 
+def _compute_rsl_metrics(y_true: np.ndarray, y_pred: np.ndarray, prefix: str = "") -> dict:
+    mae = float(mean_absolute_error(y_true, y_pred))
+    mse = float(mean_squared_error(y_true, y_pred))
+    rmse = float(np.sqrt(mse))
+    r2 = float(r2_score(y_true, y_pred))
+    valid_mask = y_true > 0.1
+    mape = (
+        float(np.mean(np.abs((y_true[valid_mask] - y_pred[valid_mask]) / y_true[valid_mask])) * 100.0)
+        if np.any(valid_mask)
+        else 0.0
+    )
+    return {
+        f"mae{prefix}": mae,
+        f"mse{prefix}": mse,
+        f"rmse{prefix}": rmse,
+        f"r2{prefix}": r2,
+        f"mape{prefix}": mape,
+    }
+
+
+def _make_loader(dataset, batch_size: int, shuffle: bool) -> torch.utils.data.DataLoader:
+    return torch.utils.data.DataLoader(
+        dataset, batch_size=batch_size, shuffle=shuffle, num_workers=2, pin_memory=torch.cuda.is_available()
+    )
+
+
 def train_phase1_fold(
     dataset_dir: Path,
     checkpoint_dir: Path,
     arch: str,
     fold_idx: int,
     device: torch.device,
+    splits: dict | None = None,
     epochs: int = 25,
     batch_size: int = 16,
 ) -> dict:
     """Train and evaluate a Phase 1 classification backbone on one CV fold."""
-    train_ds = MushroomCVDataset(dataset_dir, fold_idx, "train", get_transforms("classification", "train"), "classification")
-    val_ds = MushroomCVDataset(dataset_dir, fold_idx, "val", get_transforms("classification", "val"), "classification")
-    test_ds = MushroomCVDataset(dataset_dir, fold_idx, "test", get_transforms("classification", "test"), "classification")
+    train_ds = MushroomCVDataset(dataset_dir, fold_idx, "train", get_transforms("classification", "train"), "classification", splits)
+    val_ds = MushroomCVDataset(dataset_dir, fold_idx, "val", get_transforms("classification", "val"), "classification", splits)
+    test_ds = MushroomCVDataset(dataset_dir, fold_idx, "test", get_transforms("classification", "test"), "classification", splits)
 
-    train_loader = torch.utils.data.DataLoader(train_ds, batch_size=batch_size, shuffle=True, num_workers=2)
-    val_loader = torch.utils.data.DataLoader(val_ds, batch_size=batch_size, shuffle=False, num_workers=2)
-    test_loader = torch.utils.data.DataLoader(test_ds, batch_size=batch_size, shuffle=False, num_workers=2)
+    train_loader = _make_loader(train_ds, batch_size, shuffle=True)
+    val_loader = _make_loader(val_ds, batch_size, shuffle=False)
+    test_loader = _make_loader(test_ds, batch_size, shuffle=False)
 
     model = (build_resnet50_cls() if arch == "resnet50" else build_swin_t_cls()).to(device)
     criterion = nn.CrossEntropyLoss(label_smoothing=0.1)
@@ -85,15 +118,19 @@ def train_phase1_fold(
 
     model.load_state_dict(torch.load(ckpt_path, map_location=device)["state_dict"])
     model.eval()
-    t_trues, t_preds_tta, t_probs_tta = [], [], []
+    t_trues, t_preds, t_preds_tta, t_probs_tta = [], [], [], []
     with torch.no_grad():
         for x, y in test_loader:
-            p_tta = predict_cls_tta(model, x.to(device))
+            x_dev = x.to(device)
+            p_raw = torch.softmax(model(x_dev), dim=1)
+            p_tta = predict_cls_tta(model, x_dev)
             t_trues.extend(y.numpy())
+            t_preds.extend(p_raw.argmax(dim=1).cpu().numpy())
             t_preds_tta.extend(p_tta.argmax(dim=1).cpu().numpy())
             t_probs_tta.extend(p_tta.cpu().numpy())
 
     return {
+        "acc": accuracy_score(t_trues, t_preds) * 100.0,
         "acc_tta": accuracy_score(t_trues, t_preds_tta) * 100.0,
         "f1_tta": f1_score(t_trues, t_preds_tta, average="macro") * 100.0,
         "y_true": np.array(t_trues),
@@ -106,19 +143,20 @@ def train_phase2_fold(
     checkpoint_dir: Path,
     fold_idx: int,
     device: torch.device,
+    splits: dict | None = None,
     epochs: int = 25,
     warmup: int = 4,
     patience: int = 6,
     batch_size: int = 16,
 ) -> dict:
     """Train and evaluate Phase 2 Cascaded Stage-Gated ResNet-50 RSL regression."""
-    train_ds = MushroomCVDataset(dataset_dir, fold_idx, "train", get_transforms("rsl", "train"), "rsl")
-    val_ds = MushroomCVDataset(dataset_dir, fold_idx, "val", get_transforms("rsl", "val"), "rsl")
-    test_ds = MushroomCVDataset(dataset_dir, fold_idx, "test", get_transforms("rsl", "test"), "rsl")
+    train_ds = MushroomCVDataset(dataset_dir, fold_idx, "train", get_transforms("rsl", "train"), "rsl", splits)
+    val_ds = MushroomCVDataset(dataset_dir, fold_idx, "val", get_transforms("rsl", "val"), "rsl", splits)
+    test_ds = MushroomCVDataset(dataset_dir, fold_idx, "test", get_transforms("rsl", "test"), "rsl", splits)
 
-    train_loader = torch.utils.data.DataLoader(train_ds, batch_size=batch_size, shuffle=True, num_workers=2)
-    val_loader = torch.utils.data.DataLoader(val_ds, batch_size=batch_size, shuffle=False, num_workers=2)
-    test_loader = torch.utils.data.DataLoader(test_ds, batch_size=batch_size, shuffle=False, num_workers=2)
+    train_loader = _make_loader(train_ds, batch_size, shuffle=True)
+    val_loader = _make_loader(val_ds, batch_size, shuffle=False)
+    test_loader = _make_loader(test_ds, batch_size, shuffle=False)
 
     res_ckpt = checkpoint_dir / "phase1" / f"best_resnet50_fold{fold_idx}.pth"
     swin_ckpt = checkpoint_dir / "phase1" / f"best_swin_t_fold{fold_idx}.pth"
@@ -207,30 +245,78 @@ def train_phase2_fold(
             y_pred.extend(pred.view(-1).cpu().numpy())
             y_pred_tta.extend(pred_tta.cpu().numpy())
 
-    return {
-        "mae": float(mean_absolute_error(y_true, y_pred)),
-        "r2": float(r2_score(y_true, y_pred)),
-        "mae_tta": float(mean_absolute_error(y_true, y_pred_tta)),
-        "r2_tta": float(r2_score(y_true, y_pred_tta)),
-    }
+    y_true_arr = np.array(y_true)
+    metrics = _compute_rsl_metrics(y_true_arr, np.array(y_pred))
+    metrics.update(_compute_rsl_metrics(y_true_arr, np.array(y_pred_tta), prefix="_tta"))
+    return metrics
+
+
+def _parse_folds(fold_arg: str) -> list[int]:
+    if fold_arg.lower() == "all":
+        return [0, 1, 2, 3, 4]
+    fold_id = int(fold_arg)
+    if fold_id not in range(5):
+        raise ValueError(f"Fold must be 0..4 or 'all', got {fold_arg}")
+    return [fold_id]
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Cascaded V3 Training Runner")
     parser.add_argument("--data-dir", type=Path, default=Path("preprocessed_224"))
     parser.add_argument("--ckpt-dir", type=Path, default=Path("checkpoints_cv5"))
-    parser.add_argument("--fold", type=int, default=0)
+    parser.add_argument("--splits", type=Path, default=Path("splits_cv5.json"))
+    parser.add_argument("--fold", type=str, default="all", help="Fold index 0..4 or 'all'")
     parser.add_argument("--phase", choices=["1", "2", "both"], default="both")
     args = parser.parse_args()
 
+    folds = _parse_folds(args.fold)
+    splits = load_cv_splits(args.splits if args.splits.exists() else None)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
     if args.phase in {"1", "both"}:
-        for arch in ("resnet50", "swin_t"):
-            res = train_phase1_fold(args.data_dir, args.ckpt_dir, arch, args.fold, device)
-            print(f"[Phase 1 | {arch} | Fold {args.fold}] TTA Acc={res['acc_tta']:.2f}% Macro F1={res['f1_tta']:.2f}%")
+        cls_fold_results = {"resnet50": {}, "swin_t": {}, "ensemble": []}
+        for fold_idx in folds:
+            for arch in ("resnet50", "swin_t"):
+                res = train_phase1_fold(args.data_dir, args.ckpt_dir, arch, fold_idx, device, splits=splits)
+                cls_fold_results[arch][fold_idx] = res
+                print(f"[Phase 1 | {arch} | Fold {fold_idx}] TTA Acc={res['acc_tta']:.2f}% Macro F1={res['f1_tta']:.2f}%")
+
+            p_ens = 0.5 * (
+                cls_fold_results["resnet50"][fold_idx]["probs_tta"]
+                + cls_fold_results["swin_t"][fold_idx]["probs_tta"]
+            )
+            y_t = cls_fold_results["resnet50"][fold_idx]["y_true"]
+            y_p = p_ens.argmax(axis=1)
+            ens_acc = accuracy_score(y_t, y_p) * 100.0
+            ens_f1 = f1_score(y_t, y_p, average="macro") * 100.0
+            cls_fold_results["ensemble"].append((ens_acc, ens_f1))
+            print(f"[Phase 1 | Ensemble+TTA | Fold {fold_idx}] Acc={ens_acc:.2f}% Macro F1={ens_f1:.2f}%")
+
+        if len(folds) > 1:
+            accs = [x[0] for x in cls_fold_results["ensemble"]]
+            f1s = [x[1] for x in cls_fold_results["ensemble"]]
+            print(f"[Phase 1 | Ensemble+TTA Mean±Std] Acc={np.mean(accs):.2f}±{np.std(accs):.2f}% | Macro F1={np.mean(f1s):.2f}±{np.std(f1s):.2f}%")
+
     if args.phase in {"2", "both"}:
-        res = train_phase2_fold(args.data_dir, args.ckpt_dir, args.fold, device)
-        print(f"[Phase 2 | Cascaded ResNet | Fold {args.fold}] MAE={res['mae']:.3f}d R2={res['r2']:.4f}")
+        rsl_fold_results = []
+        for fold_idx in folds:
+            res = train_phase2_fold(args.data_dir, args.ckpt_dir, fold_idx, device, splits=splits)
+            rsl_fold_results.append(res)
+            print(
+                f"[Phase 2 | Cascaded ResNet | Fold {fold_idx}] "
+                f"MAE={res['mae']:.3f}d (+TTA {res['mae_tta']:.3f}d) | R2={res['r2']:.4f} | MAPE={res['mape']:.2f}%"
+            )
+
+        if len(folds) > 1:
+            maes = [r["mae"] for r in rsl_fold_results]
+            r2s = [r["r2"] for r in rsl_fold_results]
+            mapes = [r["mape"] for r in rsl_fold_results]
+            print(
+                f"[Phase 2 | Cascaded ResNet Mean±Std] "
+                f"MAE={np.mean(maes):.3f}±{np.std(maes):.3f}d | "
+                f"R2={np.mean(r2s):.3f}±{np.std(r2s):.3f} | "
+                f"MAPE={np.mean(mapes):.2f}±{np.std(mapes):.2f}%"
+            )
 
 
 if __name__ == "__main__":

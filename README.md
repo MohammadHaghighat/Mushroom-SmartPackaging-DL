@@ -78,7 +78,7 @@ The framework decouples discrete spoilage detection from continuous shelf-life r
 
 ---
 
-## 📁 Repository Structure
+## 📁 Repository Structure & Detailed File Guide
 
 ```text
 Mushroom-SmartPackaging-DL/
@@ -88,11 +88,11 @@ Mushroom-SmartPackaging-DL/
 │   ├── dataset.py                                 # Sample-ID 5-fold dataset & augmentations
 │   ├── models.py                                  # ResNet-50, Swin-T & CascadedResNetRSL (FiLM)
 │   ├── gradcam.py                                 # Grad-CAM explainability hooks & overlays
-│   └── train.py                                   # CLI training/evaluation entrypoint
+│   └── train.py                                   # CLI 5-fold & ensemble training runner
 │
-├── notebooks/                                     # End-to-end Kaggle GPU notebook (V3)
-│   ├── kaggle_mushroom_cascaded_v3.ipynb          # Executable Cascaded V3 pipeline
-│   └── kaggle-mushroom-cascaded-v3-results.ipynb  # Executed results on Tesla T4 GPU
+├── notebooks/                                     # End-to-end Kaggle GPU notebooks (V3)
+│   ├── kaggle_mushroom_cascaded_v3.ipynb          # Clean executable Kaggle notebook
+│   └── kaggle-mushroom-cascaded-v3-results.ipynb  # Executed notebook with Tesla T4 outputs
 │
 ├── assets/                                        # 8 Final 300-DPI publication figures
 │   ├── figure1_clahe_preprocessing_comparison.png
@@ -104,11 +104,42 @@ Mushroom-SmartPackaging-DL/
 │   ├── figure7_rsl_regression_diagnostics.png
 │   └── figure8_ablation_study.png
 │
-├── splits_cv5.json                                # Biological package 5-fold partition plan
-├── requirements.txt                               # Project dependencies
+├── splits_cv5.json                                # Sample-ID 5-fold CV split definition (V3)
+├── requirements.txt                               # Python package dependencies
 ├── LICENSE                                        # MIT License
-└── README.md
+└── README.md                                      # Project documentation
 ```
+
+### 1. Python Modules (`src/`)
+| File | Responsibility & Key Components |
+| :--- | :--- |
+| [`src/preprocessing.py`](src/preprocessing.py) | Converts raw RGB images to CIE $L^*a^*b^*$ (`apply_lab_clahe`), enhances only the $L^*$ channel via CLAHE (`clipLimit=2.0`, `tileGridSize=(8,8)`), and provides batch directory mirroring (`preprocess_directory`). |
+| [`src/dataset.py`](src/dataset.py) | Defines biological `CV_SPLITS` (matching `splits_cv5.json`), `LABEL_MAPPING`, `SPOILAGE_THRESHOLDS`, `calculate_rsl`, task-specific transforms (`get_transforms`), and `MushroomCVDataset` with zero package leakage. |
+| [`src/models.py`](src/models.py) | Implements Phase 1 classifiers (`build_resnet50_cls`, `build_swin_t_cls`), Phase 2 `FiLMBlock` and `CascadedResNetRSL` (multi-scale Concat-Pooling, 7D biological conditioning, auxiliary classification head, zero-floor clamping), and 4-view dihedral TTA helpers (`predict_cls_tta`, `predict_cascaded_rsl_tta`). |
+| [`src/gradcam.py`](src/gradcam.py) | Provides native PyTorch forward/backward hook `GradCAM` class and `overlay_heatmap` JET blending for visualizing cap browning focus. |
+| [`src/train.py`](src/train.py) | Unified CLI entrypoint supporting single-fold (`--fold 0..4`) or full 5-fold cross-validation (`--fold all`) across Phase 1 (including Ensemble+TTA) and Phase 2 Cascaded RSL regression. |
+
+### 2. Kaggle Notebooks (`notebooks/`)
+Both notebooks contain the exact same 20-cell V3 experimental pipeline (preprocessing checks, augmentation showcase, 5-fold CV training, Grad-CAM generation, regression diagnostics, ablation study, and statistical paired t-tests):
+
+| Notebook | Purpose |
+| :--- | :--- |
+| [`notebooks/kaggle_mushroom_cascaded_v3.ipynb`](notebooks/kaggle_mushroom_cascaded_v3.ipynb) | **Clean Executable Template:** Ready to upload to Kaggle GPU (`T4` / `P100`) and click **Run All** to reproduce all models, metrics, and figures from scratch. |
+| [`notebooks/kaggle-mushroom-cascaded-v3-results.ipynb`](notebooks/kaggle-mushroom-cascaded-v3-results.ipynb) | **Executed Benchmark Archive:** Saved directly after full execution on Kaggle Tesla T4 GPU (`PyTorch 2.11.0+cu130`), preserving all per-fold console outputs, classification reports, statistical summaries, and embedded charts. |
+
+### 3. Publication Figures (`assets/`) & Root Configs
+| File | Description |
+| :--- | :--- |
+| `figure1_clahe_preprocessing_comparison.png` | Raw vs. `LAB-CLAHE` enhanced image and luminance ($L^*$) histogram expansion. |
+| `figure2_data_augmentation_grid.png` | Stochastic training augmentation showcase across dual views (`Back View` & `Side View`). |
+| `figure3_sample_id_cv5_partition_plan.png` | Matrix of all 22 physical packages partitioned across 5 folds (`Train` / `Val` / `Test`). |
+| `figure4_architecture_schematic.png` | End-to-end schematic of the Two-Stage Cascaded Machine Vision pipeline. |
+| `figure5_confusion_matrices.png` | Pooled 5-fold confusion matrices comparing `ResNet-50 + TTA`, `Swin-T + TTA`, and `Champion Ensemble + TTA`. |
+| `figure6_gradcam_explainability.png` | `Grad-CAM` activation maps across all 4 spoilage grades (`Very Healthy` to `Very Spoiled`). |
+| `figure7_rsl_regression_diagnostics.png` | Predicted vs. actual RSL scatter plot ($R^2 = 0.959$) and Gaussian residual error distribution. |
+| `figure8_ablation_study.png` | Step-by-step ablation chart quantifying MAE and $R^2$ improvements up to Cascaded V3. |
+| [`splits_cv5.json`](splits_cv5.json) | Deterministic Sample-ID 5-fold split JSON synchronized with `src/dataset.py` and the V3 notebooks. |
+| [`requirements.txt`](requirements.txt) | Unified dependencies (`torch`, `torchvision`, `opencv-python`, `scikit-learn`, `scipy`, `matplotlib`, `pillow`, `tqdm`). |
 
 ---
 
@@ -122,6 +153,11 @@ pip install -r requirements.txt
 ```
 
 ### 2. Run Modular CLI Training (`src/`)
+Run the full 5-fold pipeline (Phase 1 Ensemble + Phase 2 Cascaded RSL):
+```bash
+python -m src.train --data-dir preprocessed_224 --ckpt-dir checkpoints_cv5 --splits splits_cv5.json --fold all --phase both
+```
+Or run a single fold (e.g., Fold 0):
 ```bash
 python -m src.train --data-dir preprocessed_224 --ckpt-dir checkpoints_cv5 --fold 0 --phase both
 ```
